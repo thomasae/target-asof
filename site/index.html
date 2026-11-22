@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thomas Aeschbacher</title>
+<meta name="description" content="Thomas Aeschbacher. Computational biologist and ML engineer in San Francisco. Projects and notes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&family=STIX+Two+Text:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one narrow, left-aligned column with generous white space, like the
+   first page of a paper. Black and white with two accents: purple for emphasis, blue for links. The only
+   graphic is a quiet sequence alignment strip under the introduction. */
+:root {
+  --paper: #ffffff;
+  --wash: #f5f3fb;
+  --ink: #17141f;
+  --muted: #625e70;
+  --line: #e3e0ec;
+  --accent: #5b2fd0;
+  --blue: #0b74ad;
+  --font-display: "STIX Two Text", "Times New Roman", Georgia, serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #121019;
+    --wash: #1a1725;
+    --ink: #f1eefa;
+    --muted: #a49fb6;
+    --line: #2c2839;
+    --accent: #ab8dff;
+    --blue: #56b8ea;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #121019;
+  --wash: #1a1725;
+  --ink: #f1eefa;
+  --muted: #a49fb6;
+  --line: #2c2839;
+  --accent: #ab8dff;
+  --blue: #56b8ea;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+a { color: var(--blue); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 2px; }
+
+.wrap { max-width: 46rem; margin: 0 auto; padding: 0 clamp(1rem, 5vw, 2rem); }
+
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1.5rem; padding-top: 1.75rem; padding-bottom: 1.75rem; }
+.top .name { font-weight: 600; color: var(--ink); text-decoration: none; }
+.top nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
+.top nav a { color: var(--ink); text-decoration: none; }
+.top nav a:hover { color: var(--blue); }
+
+.intro { padding-top: clamp(2rem, 7vw, 4.5rem); }
+h1 {
+  border-left: 4px solid var(--accent);
+  padding-left: 1.25rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(2.125rem, 6vw, 3.25rem);
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  margin: 0 0 1.5rem;
+  text-wrap: balance;
+}
+.intro p { margin: 0 0 1rem; max-width: 38rem; }
+.intro p.lede { font-size: 1.1875rem; line-height: 1.55; }
+
+.align { margin: clamp(2rem, 5vw, 3rem) 0 0; }
+.align canvas { display: block; width: 100%; height: 126px; background: var(--wash); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.align figcaption { color: var(--muted); font-size: 0.875rem; padding-top: 0.625rem; }
+
+section { padding-top: clamp(2.75rem, 6vw, 4rem); }
+h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.625rem; line-height: 1.2; margin: 0 0 0.375rem; }
+.sub { color: var(--muted); margin: 0 0 1.5rem; max-width: 38rem; }
+
+.projects { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+.projects li { padding: 1.375rem 0; border-bottom: 1px solid var(--line); }
+.projects .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.125rem 1.5rem; }
+.projects h3 { font-size: 1.125rem; font-weight: 600; line-height: 1.3; margin: 0; }
+.projects .status { font-family: var(--font-mono); font-size: 0.8125rem; color: var(--accent); white-space: nowrap; }
+.projects p { margin: 0.375rem 0 0; max-width: 38rem; }
+.projects .tags { color: var(--muted); font-size: 0.9375rem; }
+
+.elsewhere p { margin: 0; max-width: 38rem; }
+
+footer { margin-top: clamp(3rem, 7vw, 5rem); border-top: 1px solid var(--line); padding-top: 1.25rem; padding-bottom: 2.5rem; color: var(--muted); font-size: 0.875rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; justify-content: space-between; }
+</style>
+</head>
+<body>
+
+<header class="wrap top">
+  <a class="name" href="#top">Thomas Aeschbacher</a>
+  <nav aria-label="Profiles">
+    <!-- EDIT: put your own profile URLs here -->
+    <a href="https://github.com/thomasae">GitHub</a>
+    <a href="https://www.linkedin.com/">LinkedIn</a>
+  </nav>
+</header>
+
+<main id="top">
+  <div class="wrap intro">
+    <h1>Computational biologist and machine learning engineer.</h1>
+    <p class="lede">I work on viral genomics: sequencing platforms, models that learn from viral sequences, and AI agents that help scientists get answers from their data.</p>
+    <p>This site is for the things I build and write on my own time. My career history is on <a href="https://www.linkedin.com/">LinkedIn</a>.</p>
+  </div>
+
+  <figure class="align">
+    <canvas id="alignment" role="img" aria-label="A sequence alignment. Five sequences are compared against a reference. Matching positions show as dots and differences as letters."></canvas>
+    <figcaption class="wrap">Five sequences aligned to a reference. Dots match, letters differ. Purple marks sites that vary across sequences, blue marks one-off changes.</figcaption>
+  </figure>
+
+  <section class="wrap" id="projects">
+    <h2>Projects</h2>
+    <p class="sub">Open work on public data. Code is published on GitHub as each project ships.</p>
+    <!-- EDIT: one <li> per project. Change the status text as it moves along. -->
+    <ul class="projects">
+      <li>
+        <div class="head"><h3>Point-in-time evidence for drug targets</h3><span class="status">In planning</span></div>
+        <p>What did the public evidence say about a target on a given date? A small store built on Open Targets' dated evidence and checked against its archived releases, so that forecasts can be tested without hindsight.</p>
+        <p class="tags">Open Targets, leakage audit, MCP server</p>
+      </li>
+      <li>
+        <div class="head"><h3>Target evidence forecaster</h3><span class="status">In planning</span></div>
+        <p>An agent that reads the dated evidence and forecasts whether a trial will meet its endpoint. Scored on trials that had not read out when the forecast was made.</p>
+        <p class="tags">LLM agents, human genetics, clinical trial outcomes</p>
+      </li>
+    </ul>
+  </section>
+
+  <section class="wrap elsewhere" id="elsewhere">
+    <h2>Otherwise</h2>
+    <p>I live in San Francisco and grew up in Switzerland. Away from the keyboard: tennis, Formula 1, soccer and cooking.</p>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>Thomas Aeschbacher</span>
+  <span>Views are my own.</span>
+</footer>
+
+<script>
+(function () {
+  var canvas = document.getElementById('alignment');
+  var ctx = canvas.getContext('2d');
+  var BASES = ['A', 'C', 'G', 'T'];
+  var ROWS = 6, LEN = 240, CELL = 21;
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Seeded generator so the alignment is the same on every visit.
+  var seed = 1848;
+  function rnd() {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+  function other(b) { var o; do { o = BASES[Math.floor(rnd() * 4)]; } while (o === b); return o; }
+
+  // Row 0 is the reference. A few variable sites differ in most rows.
+  var ref = [], rows = [], hot = {};
+  for (var i = 0; i < LEN; i++) { ref.push(BASES[Math.floor(rnd() * 4)]); if (rnd() < 0.05) hot[i] = other(ref[i]); }
+  rows.push(ref);
+  for (var r = 1; r < ROWS; r++) {
+    var row = [];
+    for (var j = 0; j < LEN; j++) {
+      if (hot[j] && rnd() < 0.6) row.push(hot[j]);
+      else if (rnd() < 0.02) row.push(other(ref[j]));
+      else row.push(ref[j]);
+    }
+    rows.push(row);
+  }
+
+  var colors = {}, w = 0, h = 0;
+  function readColors() {
+    var s = getComputedStyle(document.documentElement);
+    function v(n) { return s.getPropertyValue(n).trim(); }
+    colors = { ink: v('--ink'), muted: v('--muted'), line: v('--line'), accent: v('--accent'), blue: v('--blue') };
+  }
+  function resize() {
+    var dpr = window.devicePixelRatio || 1;
+    w = canvas.clientWidth; h = canvas.clientHeight;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function draw(offset) {
+    ctx.clearRect(0, 0, w, h);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    var first = Math.floor(offset / CELL), shift = offset % CELL;
+    var n = Math.ceil(w / CELL) + 1;
+    for (var r = 0; r < ROWS; r++) {
+      var y = r * CELL + CELL / 2;
+      for (var k = 0; k < n; k++) {
+        var col = (first + k) % LEN, b = rows[r][col], x = k * CELL - shift + CELL / 2;
+        if (r === 0) {
+          ctx.font = '400 13px "IBM Plex Mono", ui-monospace, monospace';
+          ctx.fillStyle = colors.ink; ctx.fillText(b, x, y);
+        } else if (b === ref[col]) {
+          ctx.fillStyle = colors.muted; ctx.globalAlpha = 0.55;
+          ctx.beginPath(); ctx.arc(x, y, 1.1, 0, 6.2832); ctx.fill();
+          ctx.globalAlpha = 1;
+        } else {
+          ctx.font = '600 13px "IBM Plex Mono", ui-monospace, monospace';
+          ctx.fillStyle = hot[col] ? colors.accent : colors.blue; ctx.fillText(b, x, y);
+        }
+      }
+    }
+    ctx.strokeStyle = colors.line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, CELL + 0.5); ctx.lineTo(w, CELL + 0.5); ctx.stroke();
+  }
+
+  var offset = 0, last = null, raf = null;
+  function frame(t) {
+    if (last !== null) offset = (offset + (t - last) * 0.006) % (LEN * CELL);
+    last = t; draw(offset);
+    raf = requestAnimationFrame(frame);
+  }
+  function start() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = null; last = null;
+    readColors(); resize(); draw(offset);
+    if (!reduce.matches) raf = requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('resize', function () { resize(); draw(offset); });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', start);
+  reduce.addEventListener('change', start);
+  new MutationObserver(start).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  start();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { draw(offset); });
+})();
+</script>
+</body>
+</html>

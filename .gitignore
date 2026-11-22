@@ -1,0 +1,8 @@
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/
+# Downloaded Open Targets data and the local store are large and reproducible.
+data/
+*.sqlite
+*.sqlite-journal

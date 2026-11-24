@@ -105,6 +105,8 @@ def test_genetics_baseline_beats_prior_when_support_matters(tmp_path, unified, t
     support = ctopen.genetic_support(store, ["NCT00000001", "NCT00000002", "NCT00000009"])
     assert dict(zip(support["nct_id"], support["support"])) == {
         "NCT00000001": "yes", "NCT00000002": "no", "NCT00000009": "none linked"}
+    today = dict(zip(support["nct_id"], support["support_today"]))
+    assert today["NCT00000001"] == "yes" and today["NCT00000009"] == "none linked"
 
     prior = ctopen.score(ctopen.prior_baseline(train, test_set), test_set)
     genetic = ctopen.score(ctopen.genetics_baseline(train, test_set, store), test_set)

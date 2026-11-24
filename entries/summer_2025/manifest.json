@@ -1,0 +1,70 @@
+{
+  "made": "2026-11-24T02:50:19+00:00",
+  "questions": {
+    "file": "../CT_Open/datasets/Summer_2025.pickle",
+    "sha256_16": "1b01f622d68c42d5",
+    "n_questions": 857,
+    "n_trials": 240
+  },
+  "train": [
+    {
+      "file": "../CT_Open/datasets/Train_2025_part1.pickle",
+      "sha256_16": "223f102a4671bebd"
+    },
+    {
+      "file": "../CT_Open/datasets/Train_2025_part2.pickle",
+      "sha256_16": "cf660be6374234da"
+    },
+    {
+      "file": "../CT_Open/datasets/Train_2025_part3.pickle",
+      "sha256_16": "941d6ec25e158d7a"
+    }
+  ],
+  "base_rate_from": "../CT_Open/datasets/Winter_2025.pickle",
+  "features": [
+    "support_yes",
+    "support_none",
+    "era_NCT04",
+    "era_NCT05+"
+  ],
+  "l2": 1.0,
+  "feature_cache": "data/derived/trial_features_26.09.csv",
+  "coverage": {
+    "support": {
+      "none linked": 111,
+      "no": 105,
+      "yes": 24
+    },
+    "phase": {
+      "unknown": 111,
+      "3": 89,
+      "2": 37,
+      "1": 3
+    }
+  },
+  "scores": {
+    "Endpoint": {
+      "n": 146,
+      "Weighted_Accuracy": 0.5,
+      "Macro-F1": 0.42745098039215684,
+      "Cross_Entropy": 0.5746184465737303
+    },
+    "Superiority": {
+      "n": 662,
+      "Weighted_Accuracy": 0.5,
+      "Macro-F1": 0.3766478342749529,
+      "Cross_Entropy": 0.6351197594933393
+    },
+    "ComparativeEffect": {
+      "n": 49,
+      "Weighted_Accuracy": 0.3333333333333333,
+      "Macro-F1": 0.32280701754385965,
+      "Cross_Entropy": 0.32105569310672466
+    },
+    "overall": {
+      "Weighted_Accuracy": 0.4444444444444444,
+      "Macro-F1": 0.37563527740365643,
+      "Cross_Entropy": 0.5102646330579313
+    }
+  }
+}

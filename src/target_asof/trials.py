@@ -25,7 +25,7 @@ import pandas as pd
 from .schema import SchemaError
 from .store import Store
 
-NCT = re.compile(r"NCT\d{8}")
+NCT = re.compile(r"NCT\d{8}", re.IGNORECASE)  # the real files use lowercase ids
 
 REPORT_COLUMNS = [
     "report_id", "nct_id", "trial_start_date", "clinical_stage",
@@ -72,7 +72,7 @@ def _nct(*values) -> str | None:
         if isinstance(value, str):
             match = NCT.search(value)
             if match:
-                return match.group(0)
+                return match.group(0).upper()
     return None
 
 

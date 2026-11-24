@@ -1,6 +1,6 @@
 # Plan
 
-Last updated: 2026-11-16
+Last updated: 2026-11-23
 
 ## Goal
 
@@ -35,7 +35,7 @@ builds on it.
 
 - [x] **M0 Scaffold.** Package, store, as-of queries, audit, CLI, MCP tool,
       15 tests on synthetic tables. Done 2026-11-16.
-- [ ] **M1 First real data.** Download the newest release's
+- [x] **M1 First real data.** Done 2026-11-22: downloads, column names confirmed, ingest run. Download the newest release's
       `association_by_datatype_direct`, ingest genetics only, and confirm the
       assumptions listed in `DATA_NOTES.md`. Sanity-check a few textbook pairs
       (for example PCSK9 and hypercholesterolaemia) against the platform site.
@@ -56,14 +56,35 @@ builds on it.
   - [x] CT Open adapter (`ctopen.py`): safe loader, questions table,
         prediction writer, scorer checked against their script, and two
         baselines. Run on their real data 2026-11-16, see `RESULTS.md`.
-  - [ ] **Go/no-go number.** With Open Targets data ingested, run
-        `target-asof ctopen-baseline ... --genetics`. It prints how many test
-        trials link to a target and how many had genetic support at start. If
-        only a few percent do, genetics cannot move the score and the plan
-        needs rethinking before M5.
-  - [ ] Does the genetics baseline beat the answer-frequency baseline?
-  - [ ] Repeat with today's evidence instead of evidence at start, to show
-        how much hindsight inflates the result.
+  - [x] **Go/no-go number.** Done 2026-11-22: 7 to 10% of trials have
+        genetic support at start, and they succeed more often (training odds
+        ratio 1.95). Go, but genetics is one feature among several.
+  - [x] Does the genetics baseline beat the answer-frequency baseline? Yes on
+        weighted accuracy and macro-F1, not on cross-entropy. See `RESULTS.md`.
+  - [x] Phase and comparator as features. Done 2026-11-23: strong inside
+        training, no gain on Winter or Summer. See `RESULTS.md`.
+  - [ ] Disease area and already-approved drugs as features (lower priority
+        until training is selected like a live round).
+  - [x] One command that builds an entry for any round
+        (`scripts/make_entry.py`). Done 2026-11-23.
+  - [ ] Match training selection to the live rounds (reporting bias,
+        point 5). Now the main modelling step.
+  - [ ] Widen disease matching to parent and child terms.
+  - [x] One model combining support, trial age and the previous round's base
+        rate, scored on both test sets. Done 2026-11-22 (`model.py`), see
+        `RESULTS.md`. Consistent small gain on Summer, not significant.
+  - [x] Repeat with today's evidence instead of evidence at start. Done
+        2026-11-22: hindsight dilutes rather than inflates (odds ratio 1.95
+        at start, 1.33 today, training).
+  - [x] Validation split inside training, by time (Thomas, 2026-11-22).
+        Use it for modelling choices; keep Summer 2025 for final checks.
+  - [x] Weight trials equally when fitting. Tried 2026-11-22: no reliable
+        gain, see `RESULTS.md`.
+  - [ ] Check when each round's answers become public, so the "previous
+        round" base rate is known to be available before the next deadline.
+  - [x] (Tried 2026-11-22, no reliable gain, see `RESULTS.md`.)
+        A decision rule for weighted accuracy (argmax collapses to one answer
+        once base rates are shifted).
 - [ ] **M5 Forecaster agent.** An agent with two tool sets: this project's
       as-of tool and an existing Open Targets MCP server for id lookup. All
       evidence masked to the trial's start date. Evaluate on CT Open's past
@@ -109,6 +130,39 @@ builds on it.
   paper) before planning around a live deadline.
 - Today's language models were trained after the 2025 benchmarks read out, so
   LLM scores on them are contaminated. Classical models are not affected.
+
+## Reporting bias: successful trials surface faster
+
+CT Open only contains trials whose results became public in a window.
+Positive results are announced sooner and more often, so each test window is
+richer in successes (60 to 64%) than the training set (46%).
+
+How we handle it:
+
+1. **Predict the game as it is played.** Take base rates from the latest
+   completed round. Tested 2026-11-22, see `RESULTS.md`.
+2. **Use reporting behaviour as a feature** (to test): sponsor type, phase,
+   and how long ago the trial finished. A trial that finished long ago and
+   only reports now is plausibly more often negative.
+3. **For the science question, use labels that do not depend on
+   publication.** Open Targets has stop reasons and the stage each
+   drug-disease pair reached, for all trials. Check that the genetics effect
+   has the same direction on those labels as on CT Open's.
+4. **Report odds ratios for genetic support.** If selection depends on the
+   outcome alone, the odds ratio is unaffected even though base rates are
+   not. It breaks only if genetically supported trials are reported at a
+   different rate for the same outcome, which point 3 helps detect.
+5. **Match the selection in training (Thomas's idea, 2026-11-22).** Keep only
+   training trials whose results appeared within some months of completion,
+   so training is selected the way test windows are. Needs each trial's
+   completion date and first-results date. CT Open's training file has no
+   dates (its test files do carry a publication date per source), so these
+   must come from the ClinicalTrials.gov registry (AACT: primary completion
+   date, results first posted). First check: does the positive share among
+   fast-reporting training trials rise from 46% toward the 60 to 64% seen in
+   test? That also tests the explanation itself.
+6. **Later, if needed:** weight by the estimated chance of reporting, using
+   all completed trials in `clinical_report` as the denominator.
 
 ## Open decisions
 

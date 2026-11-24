@@ -2,6 +2,159 @@
 
 Newest first. One entry per session: what was done, what was learned, what is next.
 
+## 2026-11-23 (with Claude)
+
+Done
+- Saved `agent.py`, its tests and yesterday's doc updates to the repository.
+- New `features.py`: phase and comparator features, one `build` call that
+  attaches every feature to a round's questions, with a CSV cache per Open
+  Targets release (`data/derived/trial_features_26.09.csv`).
+- `ctopen.questions` accepts a round without answers.
+- `model.design` knows phase and comparator features.
+- New `scripts/feature_check.py` (feature choice on held-out training) and
+  `scripts/make_entry.py` (one command for any round: features, fit,
+  base-rate shift, prediction file, readable CSV, manifest; scores the
+  round if it has answers). It reproduces the earlier Summer 2025 numbers
+  for support + age exactly.
+- 54 tests pass in Claude's workspace. Please rerun `pytest` in the uv
+  environment.
+- ct-open.net is live: Winter 2027 is open until 1 December 2026, entries are
+  JSON with one letter per question. Thomas downloaded the Winter 2027
+  questions and auxiliary file and the Summer 2026 benchmark to
+  `../CT_Open/live`.
+- `ctopen.load_live`, `live_questions`, `write_choices`, `score_choices`;
+  `features.build_live`; `model.choose`. `make_entry.py` now reads a live
+  JSON question file and writes `entry.json`. 59 tests pass in Claude's
+  workspace.
+- Compared hard-choice scores with CT Open's leaderboard: well below their
+  traditional baselines. See `RESULTS.md`.
+- Thomas: do not upload any entry without telling him first.
+- `registry.py` and `scripts/fetch_registry.py`: Thomas downloaded 7,961
+  registry records. `regfeat.py` and `scripts/registry_check.py`: registry,
+  question and genetics features. Two-option questions now score at the
+  level of CT Open's traditional baselines. See `RESULTS.md`.
+- Still to do for an entry: use these features in `make_entry.py` with the
+  Winter 2027 auxiliary file, and a rule for three-way questions.
+
+Learned
+- Phase helps a lot inside the training set and not at all on Winter or
+  Summer. See `RESULTS.md`. The limit is how the training set was selected,
+  not the number of features.
+
+Not done, and why
+- Phase for trials without a drug-to-target link (31% of training, 44% of
+  Winter). Needs the `clinical_report` parquet read directly, and the shell
+  Claude uses on the Mac has no pyarrow.
+- Therapeutic area. Needs the Open Targets `disease` dataset (not
+  downloaded).
+
+Next (decided with Thomas, end of 2026-11-23)
+- Thomas: run `pytest` in the uv environment, commit and push. Create the
+  ct-open.net account. Get employer approval before any upload.
+- Entry for Winter 2027 (deadline 1 December 2026). Do not upload without
+  telling Thomas first.
+  1. A rule for three-way questions (currently worse than always answering
+     "no difference").
+  2. Use the registry features in `make_entry.py`, reading the Winter 2027
+     auxiliary file (`../CT_Open/live/winter_2027_auxiliary.json`).
+  3. Checks on held-out training and Winter 2025 only: the model without
+     the industry feature; adding Winter 2025, Summer 2025 and Summer 2026
+     to the training data for the final fit.
+  4. Build `entries/winter-2027/entry.json` for Thomas to review. Then stop
+     tuning the model.
+- After the entry: genetics split by evidence source and by direction of
+  effect; disease matching through parent and child terms; "has this drug
+  succeeded before" from the store's trial links; training selected like a
+  live round, using completion and results dates now in the registry
+  records. Then the M2/M3 audit and the language-model step.
+
+## 2026-11-22, late (with Claude)
+
+Done
+- `model.py`: `sample_weight` in `fit_softmax`, `trial_weights`,
+  `fit(weighting="trial")`, `balanced_confidences`. 5 new tests.
+- `scripts/trial_weighting.py`: weighting and decision-rule comparison.
+  Results in `RESULTS.md`.
+- New `agent.py` and `tests/test_agent.py` (7 tests): dossier built from a
+  whitelist of CT Open fields, prompt, reply parser, and `combine` (runs
+  averaged in log space, no-evidence replies ignored, move from the prior
+  capped). It calls no language model yet.
+- Read the CT Open paper's baselines and Metaculus bot write-ups: no method
+  wins across question types, their agent cost over $1,000 and was mixed,
+  winning forecasting bots aggregate several runs and recalibrate.
+- 46 tests pass in Claude's workspace (the shell on the Mac has no pytest).
+  Please rerun `pytest` in the uv environment.
+
+Learned
+- Trial weighting and the balanced decision rule do not help reliably.
+- The model is limited by its features, not by how it is fitted.
+
+Not done, and why
+- The agent has not been run with a language model.
+- Prior-art notes not yet added to `PRIOR_ART.md`.
+
+Next
+- Add phase and disease area from `clinical_report` as model features.
+- Connect a language model with search to `agent.forecast`, try 20 Winter
+  questions, read the replies by hand. Scores on 2025 rounds are contaminated
+  for current models, so this checks behaviour, not accuracy.
+- Email the CT Open authors about the Winter Open (deadline 30 November).
+
+## 2026-11-22, evening (with Claude)
+
+Done
+- `genetic_support` now also returns `support_today` (today's evidence, for
+  the hindsight comparison only; never a forecasting feature).
+- New `model.py`: per-question-type multinomial logistic regression in
+  numpy, with prior shift to another round's answer frequencies.
+- New `scripts/combined_model.py`: hindsight tables, model variants on both
+  test sets, trial-level bootstrap, coefficients. Results in `RESULTS.md`.
+- Thomas's idea: a validation split inside training (latest fifth of
+  trials held out). `model.time_split`, `model.auc`,
+  `scripts/validation_split.py`. Genetics holds up on later trials at trial
+  level; at question level it is diluted by trials with many questions.
+- 34 tests pass (8 new). Run in Claude's workspace because the shell on the
+  Mac has no pytest; please rerun `pytest` in the uv environment.
+
+Learned
+- Hindsight weakens the genetics signal instead of inflating it.
+- The previous round's base rate matters most. Support and trial age add a
+  small, consistent, not yet significant gain on top. Best variant: fit on
+  the previous round.
+
+Next
+- Weight trials equally when fitting, check on the held-out split.
+- Adjust for phase, disease area, approved drugs (needs fields from
+  `clinical_report`).
+- Find out when CT Open round answers are released.
+- M2/M3: the archived-release audit, which also tests the at-start numbers.
+- Email the CT Open authors. Commit and push.
+
+## 2026-11-22 (with Claude)
+
+Done
+- Thomas set up Python with uv (the old Intel Anaconda and git on this Mac do
+  not run on Apple silicon), downloaded the three 26.09 datasets, and pushed
+  the first commit to github.com/thomasae/target-asof.
+- Confirmed the real column names from the files. One bug found and fixed:
+  trial ids are lowercase in `clinical_report`.
+- Tested base rates from the previous CT Open round. See `RESULTS.md`.
+- Wrote down how to handle reporting bias, in `PLAN.md`.
+
+Later the same day
+- Thomas ran the ingest and the genetics baseline. Claude ran the deeper
+  analysis on the store: coverage, success by support, odds ratios. All in
+  `RESULTS.md`, reproducible with `scripts/first_findings.py`.
+- Compared training and test sets by source, era and trial age.
+- Thomas's idea, recorded in `PLAN.md`: select training trials the way test
+  windows do, by time from completion to results.
+
+Next
+- Pick up from the unchecked M4 items in `PLAN.md`. Suggested first: the
+  hindsight comparison and the combined model.
+- Email the CT Open authors.
+- Commit and push.
+
 ## 2026-11-16, third session (with Claude)
 
 Done

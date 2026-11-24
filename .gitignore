@@ -6,3 +6,8 @@ __pycache__/
 data/
 *.sqlite
 *.sqlite-journal
+
+# Per-question tables of an entry are large and can be rebuilt with scripts/make_entry.py.
+entries/*/predictions.csv
+# A pipeline test, not an entry.
+entries/winter-2027-draft/

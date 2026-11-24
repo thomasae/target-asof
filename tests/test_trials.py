@@ -14,7 +14,7 @@ def reports():
     return pd.DataFrame(
         [
             {   # started 2016: T1/D1 genetics already existed (2012)
-                "id": "NCT00000001", "type": "INDICATION", "source": "AACT",
+                "id": "nct00000001", "type": "INDICATION", "source": "AACT",
                 "url": "https://clinicaltrials.gov/study/NCT00000001",
                 "trialStartDate": "2016-05-01", "clinicalStage": "Phase II",
                 "trialOverallStatus": "Completed", "trialStopReasonCategories": [],

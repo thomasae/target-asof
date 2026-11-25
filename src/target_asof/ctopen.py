@@ -344,11 +344,26 @@ def write_choices(frame: pd.DataFrame, path: str | Path, column: str = "choice_i
     return entry
 
 
+def leaderboard_labels(category: str, positions) -> list[int]:
+    """Answer positions as ct-open.net scores them: two classes for every question type.
+
+    For three-way questions the site's balanced accuracy is "accuracy on the
+    positive class and on the negative class": a significant difference in
+    either direction (options a and b) is one class, "no difference" (c) the
+    other. Checked 2026-11-24 against its Winter 2025 leaderboard: always
+    answering "no difference" gives macro-F1 46.08 and balanced accuracy 50.00,
+    exactly the row of the weakest baseline. Three classes would give 30.7.
+    """
+    if category == "ComparativeEffect":
+        return [0 if int(p) in (0, 1) else 1 for p in positions]
+    return [int(p) for p in positions]
+
+
 def score_choices(frame: pd.DataFrame, column: str = "choice_idx") -> dict:
-    """Macro-F1 and balanced accuracy per question type and their mean, for hard choices."""
+    """Macro-F1 and balanced accuracy per question type and their mean, as ct-open.net scores hard choices."""
     result = {}
     for cat, group in frame.groupby("category"):
-        true, pred = group["answer_idx"].astype(int).tolist(), group[column].astype(int).tolist()
+        true, pred = leaderboard_labels(cat, group["answer_idx"]), leaderboard_labels(cat, group[column])
         result[cat] = {"n": len(group), "Macro-F1": _macro_f1(true, pred),
                        "Balanced_Accuracy": _balanced_accuracy(true, pred)}
     result["overall"] = {m: sum(result[c][m] for c in result) / len(result)

@@ -58,6 +58,27 @@ Columns of `association_by_datatype_direct` in release 26.06
 | timeseries | list of {year, associationScore, novelty, yearlyEvidenceCount} |
 | currentNovelty | double |
 
+## By data source and disease ontology, confirmed on the 26.09 files (2026-11-24)
+
+From the printout of `scripts/ingest_extras.py --release 26.09`:
+
+- `association_by_datasource_direct` (14 files) has columns `diseaseId`,
+  `targetId`, `aggregationType`, `aggregationValue`, `associationScore`,
+  `evidenceCount`, `timeseries`, `currentNovelty`. The data source name is
+  in `aggregationValue`, and the yearly `timeseries` is present.
+- Genetic data sources found: `gwas_credible_sets`, `gene_burden`, `eva`,
+  `genomics_england`, `gene2phenotype`, `uniprot_literature`,
+  `uniprot_variants`, `orphanet`, `clingen`. `ot_genetics_portal` (the
+  older name for GWAS evidence) does not occur in 26.09.
+- Other sources in the table, not loaded: `impc`, `europepmc`,
+  `expression_atlas`, `clinical_precedence`, `cancer_gene_census`,
+  `crispr_screen`, `reactome`, `intogen`, `eva_somatic`, `crispr`,
+  `cancer_biomarkers`.
+- `disease` (1 file, 45,896 rows) has `id`, `code`, `name`, `description`,
+  `dbXRefs`, `parents`, `children`, `ancestors`, `descendants`,
+  `therapeuticAreas`, `ontology`, synonym and obsolete-term columns. 64,021
+  (disease, direct parent) pairs.
+
 ## Assumed, to verify in M1 and M2
 
 | Assumption | Where it matters | How to check |

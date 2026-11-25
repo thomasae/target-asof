@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import ctopen
+from . import ctopen, regfeat
 from .store import Store
 
 PHASE_GROUPS = {
@@ -132,3 +132,20 @@ def build_live(live: dict, db: str | Path | None = None, cache: str | Path | Non
     q = q.merge(trial_table(q["nct_id"], db, cache), on="nct_id", how="left")
     q = q.merge(arm_features(ctopen.live_arms(live)), on="nct_id", how="left")
     return q.reset_index(drop=True)
+
+
+def build_registry(benchmark: dict, trials: pd.DataFrame, db: str | Path | None = None,
+                   cache: str | Path | None = None) -> pd.DataFrame:
+    """`build`, plus the registry, question and genetics columns of `regfeat.attach`.
+
+    `trials` is `regfeat.trial_table` of the registry records covering the round.
+    """
+    options = [opts for item in benchmark.values() for opts in item["question_list_of_lists"]]
+    return regfeat.attach(build(benchmark, db, cache), trials, options)
+
+
+def build_registry_live(live: dict, trials: pd.DataFrame, db: str | Path | None = None,
+                        cache: str | Path | None = None) -> pd.DataFrame:
+    """`build_registry` for a live round's JSON question file and its auxiliary records."""
+    options = [item["question_options"] for item in live.values()]
+    return regfeat.attach(build_live(live, db, cache), trials, options)

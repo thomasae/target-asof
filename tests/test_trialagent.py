@@ -1,0 +1,83 @@
+"""The language-model step: prompt, reply parsing, combination, and the API client with a fake transport."""
+
+import json
+import urllib.error
+
+import pytest
+
+from target_asof import llm, trialagent
+
+RECORD = {"protocolSection": {
+    "identificationModule": {"nctId": "NCT00000001", "officialTitle": "Drug X against placebo in condition Y"},
+    "statusModule": {"overallStatus": "COMPLETED", "whyStopped": "SECRET REASON"},
+    "sponsorCollaboratorsModule": {"leadSponsor": {"name": "Acme", "class": "INDUSTRY"}},
+    "designModule": {"phases": ["PHASE3"], "designInfo": {"allocation": "RANDOMIZED", "maskingInfo": {"masking": "DOUBLE"}}},
+    "armsInterventionsModule": {"armGroups": [{"label": "X", "type": "EXPERIMENTAL", "description": "d" * 500}]},
+    "outcomesModule": {"primaryOutcomes": [{"measure": "Change in score"}]}},
+    "resultsSection": {"anything": "SECRET RESULT"}, "hasResults": True}
+QUESTIONS = [{"category": "Superiority", "measure": "Change in score", "options": ["a) X better", "b) X not better"]},
+             {"category": "ComparativeEffect", "measure": "Adverse events", "options": ["a) ...", "b) ...", "c) ..."]}]
+RATES = {"Endpoint": 0.77, "Superiority": 0.6, "ComparativeEffect": 0.06}
+
+
+def test_prompt_shows_the_plan_and_the_questions_but_no_results():
+    text = trialagent.prompt(trialagent.trial_summary(RECORD), QUESTIONS, RATES)
+    assert "Drug X against placebo" in text and "Q2 (three-way)" in text and "60%" in text
+    assert "SECRET" not in text
+    assert "d" * 301 not in text          # long arm descriptions are cut
+
+
+def test_prompt_refuses_too_many_questions():
+    with pytest.raises(ValueError):
+        trialagent.prompt({}, QUESTIONS * 20, RATES)
+
+
+def test_parse_reply_needs_one_probability_per_question():
+    good = json.dumps({"answers": [{"q": 2, "p_a": 0.1}, {"q": 1, "p_a": 0.7}], "evidence": ["phase 2 met"], "view": "v"})
+    parsed = trialagent.parse_reply("Here you go:\n" + good, 2)
+    assert parsed["p_a"] == [0.7, 0.1] and parsed["evidence"] == ["phase 2 met"] and parsed["knows_result"] is False
+    assert trialagent.parse_reply(good, 3) is None                                   # a question missing
+    assert trialagent.parse_reply('{"answers": [{"q": 1, "p_a": 1.4}]}', 1) is None  # not a probability
+    assert trialagent.parse_reply("no json here", 1) is None
+
+
+def test_combine_moves_part_of_the_way_and_is_capped():
+    assert trialagent.combine(0.5, []) == 0.5
+    assert trialagent.combine(0.5, [0.5]) == pytest.approx(0.5)
+    half = trialagent.combine(0.5, [0.8], weight=0.5, max_shift=10)
+    assert 0.5 < half < 0.8
+    assert trialagent.combine(0.5, [0.8], weight=1.0, max_shift=10) == pytest.approx(0.8)
+    capped = trialagent.combine(0.5, [0.9999], weight=1.0, max_shift=1.0)
+    assert capped == pytest.approx(0.7311, abs=1e-3)                                 # one unit of log-odds from 0.5
+    assert trialagent.combine(0.5, [0.9, 0.1]) == pytest.approx(0.5)                 # runs that disagree cancel
+
+
+def test_client_reads_text_and_usage_and_retries_overload(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    calls, naps = [], []
+
+    def post(url, headers, body, timeout):
+        calls.append((headers, body))
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(url, 529, "overloaded", {}, None)
+        return {"content": [{"type": "text", "text": "hello"}], "usage": {"input_tokens": 12, "output_tokens": 3},
+                "stop_reason": "end_turn"}
+
+    ask = llm.anthropic("some-model", post=post, sleep=naps.append)
+    text, usage = ask("prompt")
+    assert text == "hello" and usage == {"input_tokens": 12, "output_tokens": 3, "stop_reason": "end_turn"}
+    assert len(calls) == 2 and len(naps) == 1
+    assert calls[0][0]["x-api-key"] == "test-key" and calls[0][1]["messages"][0]["content"] == "prompt"
+
+
+def test_client_gives_up_on_a_bad_request_and_needs_a_key(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+
+    def post(url, headers, body, timeout):
+        raise urllib.error.HTTPError(url, 400, "bad request", {}, None)
+
+    with pytest.raises(RuntimeError, match="400"):
+        llm.anthropic("m", post=post, sleep=lambda s: None)("prompt")
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    with pytest.raises(SystemExit):
+        llm.anthropic("m")

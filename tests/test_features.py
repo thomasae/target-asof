@@ -134,3 +134,13 @@ def test_score_choices():
     q = pd.DataFrame({"category": ["Superiority"] * 4, "answer_idx": [0, 0, 1, 1], "choice_idx": [0, 1, 1, 1]})
     s = ctopen.score_choices(q)["Superiority"]
     assert s["Balanced_Accuracy"] == pytest.approx(0.75) and s["n"] == 4
+
+
+def test_three_way_questions_are_scored_as_difference_against_none():
+    # 47 "no difference", 6 "treatment won", 2 "treatment worse": Winter 2025's three-way answers.
+    q = pd.DataFrame({"category": ["ComparativeEffect"] * 55, "answer_idx": [2] * 47 + [0] * 6 + [1] * 2})
+    always_none = ctopen.score_choices(q.assign(choice_idx=2))["ComparativeEffect"]
+    assert round(100 * always_none["Macro-F1"], 2) == 46.08       # the leaderboard's always-"no difference" row
+    assert always_none["Balanced_Accuracy"] == 0.5
+    wrong_direction = ctopen.score_choices(q.assign(choice_idx=[2] * 47 + [1] * 6 + [0] * 2))["ComparativeEffect"]
+    assert wrong_direction["Macro-F1"] == 1.0                     # the direction of a difference is not scored

@@ -1,0 +1,184 @@
+"""The language-model step for a live round. Run on your own machine: it needs the internet and an API key.
+
+    export ANTHROPIC_API_KEY=...            # never put the key in a file of this repository
+
+    # 1. See what would be sent, and how much text it is. Calls nothing.
+    python scripts/run_agent.py --limit 100 --dry-run
+
+    # 2. Pilot: 100 trials, one call each (trials with many questions take two or more).
+    python scripts/run_agent.py --limit 100
+
+    # 3. Read entries/winter-2027-agent/replies.jsonl, then build an entry that uses the replies.
+    python scripts/run_agent.py --build
+
+One call per trial covers all of its questions (target_asof.trialagent). No
+web search. Replies are appended to replies.jsonl as they arrive, so the run
+can be stopped and continued, and --limit can be raised later without
+repeating calls. --build moves the fitted model's score part of the way
+toward the language model's (capped) and applies the same thresholds as the
+text entry. Questions without a reply keep the text entry's answer. Nothing
+is uploaded.
+"""
+
+from __future__ import annotations
+
+import argparse
+import collections
+import csv
+import json
+import random
+from pathlib import Path
+
+from target_asof import ctopen, llm, trialagent
+
+RATES = {"Endpoint": 0.77, "Superiority": 0.60, "ComparativeEffect": 0.06}   # share of a) in the three past live-style rounds
+
+
+def load_round(args):
+    live = ctopen.load_live(args.questions)
+    with open(args.auxiliary, encoding="utf-8") as handle:
+        aux = {str(k).upper(): v for k, v in json.load(handle).items()}
+    by_trial = collections.defaultdict(list)
+    for qid, item in live.items():
+        measure = item.get("outcome_measure") if isinstance(item.get("outcome_measure"), dict) else {}
+        by_trial[str(item["nctid"]).upper()].append({
+            "question_id": str(qid), "category": ctopen.LIVE_CATEGORY[str(item["question_type"]).lower()],
+            "measure": measure.get("measure"), "time_frame": measure.get("timeFrame"),
+            "arms": [a.get("label") for a in item.get("arms_info") or [] if isinstance(a, dict)],
+            "options": item["question_options"]})
+    return aux, by_trial
+
+
+def pick_trials(aux, by_trial, args) -> list[str]:
+    ids = sorted(by_trial)
+    if args.select == "completed":
+        def done(n):
+            status = aux[n]["protocolSection"].get("statusModule", {})
+            return status.get("overallStatus") == "COMPLETED" or (status.get("primaryCompletionDateStruct") or {}).get("type") == "ACTUAL"
+        ids = [n for n in ids if done(n)]
+    random.Random(args.seed).shuffle(ids)       # the same order every time, so a larger --limit extends a smaller one
+    return ids[:args.limit] if args.limit else ids
+
+
+def chunks(questions):
+    n = trialagent.MAX_QUESTIONS
+    return [questions[i:i + n] for i in range(0, len(questions), n)]
+
+
+def read_replies(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    with open(path, encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
+
+
+def run(args) -> None:
+    aux, by_trial = load_round(args)
+    trials = pick_trials(aux, by_trial, args)
+    folder = Path(args.out)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "replies.jsonl"
+    done = {(r["nct_id"], r["chunk"], r["run"]) for r in read_replies(path)}
+    jobs = [(n, c, r, part) for n in trials for c, part in enumerate(chunks(by_trial[n])) for r in range(args.runs)
+            if (n, c, r) not in done]
+    chars = sum(len(trialagent.prompt(trialagent.trial_summary(aux[n]), part, RATES)) for n, _, _, part in jobs)
+    print(f"{len(trials)} trials selected ({args.select}), {sum(len(by_trial[n]) for n in trials)} questions; "
+          f"{len(jobs)} calls to make, {len(done)} already saved")
+    print(f"prompt text: {chars:,} characters, roughly {chars // 4:,} input tokens; "
+          f"replies up to {args.max_tokens} tokens each, typically a few hundred")
+    if args.dry_run:
+        if jobs:
+            n, _, _, part = jobs[0]
+            print("\n--- first prompt ---\n" + trialagent.prompt(trialagent.trial_summary(aux[n]), part, RATES))
+        return
+    if args.max_calls and len(jobs) > args.max_calls:
+        print(f"stopping after --max-calls {args.max_calls}")
+        jobs = jobs[:args.max_calls]
+    ask = llm.anthropic(args.model, max_tokens=args.max_tokens)
+    used = collections.Counter()
+    with open(path, "a", encoding="utf-8") as handle:
+        for i, (n, c, r, part) in enumerate(jobs, 1):
+            text, usage = ask(trialagent.prompt(trialagent.trial_summary(aux[n]), part, RATES))
+            parsed = trialagent.parse_reply(text, len(part))
+            handle.write(json.dumps({"nct_id": n, "chunk": c, "run": r, "model": args.model,
+                                     "question_ids": [q["question_id"] for q in part],
+                                     "parsed": parsed, "reply": text, "usage": usage}) + "\n")
+            handle.flush()
+            used.update({"input_tokens": usage["input_tokens"], "output_tokens": usage["output_tokens"],
+                         "unusable": parsed is None})
+            if i % 10 == 0 or i == len(jobs):
+                print(f"  {i} / {len(jobs)}  tokens in {used['input_tokens']:,} out {used['output_tokens']:,}  "
+                      f"unusable replies {used['unusable']}")
+    print(f"saved to {path}. Multiply the token counts by your model's prices for the cost.")
+
+
+def build(args) -> None:
+    folder = Path(args.out)
+    replies = [r for r in read_replies(folder / "replies.jsonl") if r.get("parsed")]
+    if not replies:
+        raise SystemExit(f"No usable replies in {folder / 'replies.jsonl'}. Run without --build first.")
+    llm_scores = collections.defaultdict(list)
+    flagged = set()
+    for r in replies:
+        if r["parsed"]["knows_result"]:
+            flagged.add(r["nct_id"])
+        for qid, p in zip(r["question_ids"], r["parsed"]["p_a"]):
+            llm_scores[qid].append(p)
+    thresholds = json.loads(Path(args.manifest).read_text())["thresholds"]
+    rest = {"Endpoint": 1, "Superiority": 1, "ComparativeEffect": 2}
+    rows, changed, moved = [], collections.Counter(), collections.Counter()
+    with open(args.predictions, encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            cat, base = row["category"], float(row["score_a"])
+            score = trialagent.combine(base, llm_scores.get(row["question_id"], []), args.weight, args.max_shift)
+            choice = 0 if score > thresholds[cat] else rest[cat]
+            moved[cat] += row["question_id"] in llm_scores
+            changed[cat] += choice != int(row["choice_idx"])
+            rows.append({"question_id": row["question_id"], "nct_id": row["nct_id"], "category": cat,
+                         "score_model": round(base, 4), "score_combined": round(score, 4),
+                         "llm_runs": len(llm_scores.get(row["question_id"], [])), "choice_idx": choice})
+    entry = {r["question_id"]: [ctopen.LETTERS[r["choice_idx"]]] for r in rows}
+    (folder / "entry.json").write_text(json.dumps(entry))
+    with open(folder / "predictions.csv", "w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    tokens = collections.Counter()
+    for r in read_replies(folder / "replies.jsonl"):
+        tokens.update({k: r["usage"].get(k, 0) for k in ("input_tokens", "output_tokens")})
+    manifest = {"base_entry": args.predictions, "thresholds": thresholds, "weight": args.weight, "max_shift": args.max_shift,
+                "trials_with_replies": len({r["nct_id"] for r in replies}), "questions_with_replies": dict(moved),
+                "answers_changed_from_base": dict(changed), "trials_where_the_model_said_it_knows_the_result": sorted(flagged),
+                "models": sorted({r["model"] for r in replies}), "tokens": dict(tokens), "n_answers": len(entry)}
+    (folder / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    print(json.dumps({k: v for k, v in manifest.items() if k != "trials_where_the_model_said_it_knows_the_result"}, indent=2))
+    print(f"trials where the model said it knows the result: {len(flagged)} (listed in manifest.json; read these first)")
+    print(f"{len(entry)} answers -> {folder / 'entry.json'}. Nothing was uploaded.")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--questions", default="../CT_Open/live/winter_2027_questions.json")
+    parser.add_argument("--auxiliary", default="../CT_Open/live/winter_2027_auxiliary.json")
+    parser.add_argument("--predictions", default="entries/winter-2027-text/predictions.csv",
+                        help="the entry to start from (needs question_id, category, score_a, choice_idx)")
+    parser.add_argument("--manifest", default="entries/winter-2027-text/manifest.json", help="for its thresholds")
+    parser.add_argument("--out", default="entries/winter-2027-agent")
+    parser.add_argument("--model", default="claude-sonnet-5-5")
+    parser.add_argument("--select", default="completed", choices=["completed", "all"],
+                        help="completed: trials whose primary completion has passed, the ones most likely to read out")
+    parser.add_argument("--limit", type=int, default=100, help="number of trials (0 = all selected)")
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--runs", type=int, default=1, help="calls per trial; several runs are averaged")
+    parser.add_argument("--max-tokens", type=int, default=2500)
+    parser.add_argument("--max-calls", type=int, help="stop after this many calls, as a spending guard")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--build", action="store_true")
+    parser.add_argument("--weight", type=float, default=0.5, help="how far to move toward the language model (0 to 1)")
+    parser.add_argument("--max-shift", type=float, default=1.0, help="largest move, in log-odds")
+    args = parser.parse_args()
+    build(args) if args.build else run(args)
+
+
+if __name__ == "__main__":
+    main()

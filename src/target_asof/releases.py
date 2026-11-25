@@ -22,6 +22,8 @@ OLDEST_SUPPORTED = (21, 2)
 DATASETS = {
     "association_by_datatype_direct": "associationByDatatypeDirect",
     "association_overall_direct": "associationByOverallDirect",
+    "association_by_datasource_direct": "associationByDatasourceDirect",
+    "disease": "diseases",
     # Present from 26.03 only, so there is no older folder name.
     "clinical_report": None,
     "drug_mechanism_of_action": None,

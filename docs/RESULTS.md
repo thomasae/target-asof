@@ -485,6 +485,620 @@ outcome lists may have been edited after a trial finished; Winter 2027
 records are from before read-out. Winter 2027 is 52% non-industry and has
 many phase 1 and 2 trials, unlike training (77% industry).
 
+## 2026-11-23 (evening) Entry model for Winter 2027: decision rule and checks
+
+Script: `python scripts/entry_checks.py` (add `--final` for Summer 2026).
+Model: `src/target_asof/entry.py`. Per question, the modelled chance that
+option a) is right, from one L2 logistic regression per question type
+(penalty 10) on the 31 registry, question and genetics features. Macro-F1
+x 100 throughout. Held-out training: 532 endpoint, 1,502 superiority and
+1,161 three-way questions. Winter 2025: 80, 470 and 55.
+
+### Decision rule
+
+Share of questions whose right answer is a):
+
+| Question type | Early training | Held-out training | Winter 2025 | Summer 2025 |
+|---|---|---|---|---|
+| Endpoint | 54% | 53% | 83% | 75% |
+| Superiority | 47% | 44% | 64% | 60% |
+| Three-way ("treatment won") | 39% | 44% | 11% | 4% |
+
+Fit on early training, scored on held-out training:
+
+| Rule | Endpoint | Superiority | Three-way | Mean |
+|---|---|---|---|---|
+| Majority answer | 34.8 | 35.8 | 23.7 | 31.4 |
+| a) when the score is above 0.5 | 65.0 | 64.3 | 40.7 | 56.7 |
+| a) when the score is above the share of a) in the fit data | 67.0 | 64.6 | 41.7 | 57.8 |
+| a) for the top share of questions, share from early training | 67.7 | 65.3 | 41.6 | 58.2 |
+| a) above a threshold set on early training (adopted rule) | 67.4 | 64.0 | 42.9 | 58.1 |
+
+Fit on all training, scored on Winter 2025:
+
+| Rule | Endpoint | Superiority | Three-way | Mean |
+|---|---|---|---|---|
+| Majority answer | 45.2 | 38.9 | 30.7 | 38.3 |
+| a) when the score is above 0.5 | 51.2 | 58.3 | 44.1 | 51.2 |
+| a) when the score is above the share of a) in the fit data | 53.4 | 61.0 | 40.8 | 51.7 |
+| a) for the top share of questions, share from training | 52.5 | 60.7 | 35.4 | 49.5 |
+| a) for the top share of questions, share from Summer 2025 | 55.2 | 56.9 | 48.0 | 53.4 |
+| a) above a threshold set on Summer 2025 (adopted rule) | 56.1 | 57.8 | 40.5 | 51.5 |
+
+Adopted rule: a question gets a) when its score is above a threshold. The
+threshold is set on recent completed rounds, so that the share of their
+questions above it equals the share whose right answer was a). Otherwise
+b) for two-option questions and c) "no difference" for three-way questions.
+b) "treatment significantly worse" is never answered.
+
+Reading:
+- Three-way questions now beat always answering "no difference" on both
+  sets (42.9 against 23.7, and 40.5 against 30.7). This is the answer to
+  item 1 of the list.
+- On Winter 2025 the three-way number rests on 55 questions with 6
+  "treatment won" answers. It moves between 31 and 48 with small changes
+  (see below). Only the held-out training result is solid.
+- For two-option questions all rules are within about 3 points of each
+  other. No rule is reliably best.
+- The threshold rule was preferred over a fixed share of the round's
+  questions because a live question file lists every trial that might read
+  out (Winter 2027: 3,419 trials), and the ones that do are not a random
+  part of it. This reason is an argument, not a measurement: every past
+  round we have contains only trials that read out.
+- Shares taken from the training set are wrong for live rounds (three-way:
+  35.4). Thresholds have to come from live rounds.
+
+Three-way score fitted on three-way and superiority questions together,
+against three-way questions alone: AUC 0.671 against 0.659 on held-out
+training (difference +0.012, 95% interval -0.002 to +0.027, bootstrap over
+340 trials), 0.726 against 0.702 on Winter 2025 (+0.023, -0.008 to +0.073).
+Adopted as a small gain in the same direction on both sets; not clear of zero.
+
+Penalty 1 to 100: AUC changes by at most 0.004 on held-out training and
+0.017 on Winter 2025, without a consistent direction. Kept at 10.
+
+### Without the industry-sponsor feature
+
+| Scored on | Features | AUC endpoint | AUC superiority | AUC three-way | F1 mean |
+|---|---|---|---|---|---|
+| Held-out training | All | 0.736 | 0.718 | 0.671 | 58.1 |
+| Held-out training | Without industry | 0.704 | 0.698 | 0.665 | 56.4 |
+| Winter 2025 | All | 0.674 | 0.650 | 0.726 | 51.5 |
+| Winter 2025 | Without industry | 0.677 | 0.574 | 0.723 | 46.6 |
+
+Change in mean AUC without the feature: -0.019 (-0.031 to -0.009) on
+held-out training, -0.029 (-0.097 to +0.044) on Winter 2025.
+
+Reading: the feature is kept. It helps clearly inside training, and on
+Winter 2025 the loss without it is concentrated in superiority questions.
+It still helps in a live-style round, where every trial has reported, so it
+is not only a reporting effect. The cost: it decides most answers in the
+Winter 2027 entry (table below).
+
+### Adding live-style rounds to the training data
+
+Scored on Winter 2025, thresholds from Summer 2025:
+
+| Fitted on | AUC endpoint | AUC superiority | AUC three-way | F1 endpoint | F1 superiority | F1 three-way |
+|---|---|---|---|---|---|---|
+| Training | 0.674 | 0.650 | 0.726 | 56.1 | 57.8 | 40.5 |
+| Training + Summer 2025 | 0.691 | 0.660 | 0.706 | 53.1 | 58.9 | 30.7 |
+| Training + Summer 2025 counted 5 times | 0.728 | 0.669 | 0.634 | 57.7 | 59.8 | 30.7 |
+| Summer 2025 alone (857 questions) | 0.722 | 0.674 | 0.406 | 60.8 | 64.7 | 33.9 |
+
+Change in mean AUC against training alone: +0.004 (-0.032 to +0.029) for
+training + Summer 2025. On held-out training, adding Winter 2025 and Summer
+2025 to early training changes mean AUC by -0.003 (-0.012 to +0.006).
+
+Reading:
+- Adding the rounds neither helps nor hurts measurably. They are added for
+  the final fit, counted once, because they are the only data selected the
+  way a live round is, and because Summer 2025 alone ranks two-option
+  questions on Winter 2025 as well as the whole training set does.
+- Three-way macro-F1 falls from 40.5 to 30.7 when Summer 2025 is added.
+  That is the threshold moving past a few questions: Summer 2025 has 2
+  "treatment won" answers among 49 three-way questions, and they alone set
+  the threshold. The final entry sets it on three rounds (8 such answers
+  among 144 questions), which is still thin.
+- The check is one-directional: Winter 2025 cannot be both added and
+  scored, so "adding Winter 2025" was only tested on held-out training.
+
+### Summer 2026, scored once for this model
+
+Fit on training + Winter 2025 + Summer 2025, thresholds from Winter 2025 +
+Summer 2025. 115 trials: 56 endpoint, 247 superiority, 40 three-way questions.
+
+| | Endpoint | Superiority | Three-way | Mean |
+|---|---|---|---|---|
+| Majority answer | 42.9 | 34.0 | 49.4 | 42.1 |
+| Entry model, macro-F1 | 82.9 | 66.8 | 49.4 | 66.4 |
+| Entry model, AUC | 0.853 | 0.763 | none | |
+
+Mean balanced accuracy 66.3. Summer 2026 has no "treatment won" answer
+among its three-way questions (39 "no difference", 1 "treatment worse"),
+so the three-way rule is not tested here: the model answered "no
+difference" 40 times, which is the majority answer.
+
+Earlier looks at Summer 2026 (2026-11-23, two tables above) used other
+models. This is the first score for this one.
+
+### The entry file
+
+`entries/winter-2027/entry.json`, built with the command in
+`scripts/make_entry.py`'s header. Not uploaded. Fit on training + Winter
+2025 + Summer 2025 + Summer 2026 (17,249 questions, 7,961 trials);
+thresholds from the three live-style rounds (share of a): endpoint 77%,
+superiority 60%, three-way 5.6%).
+
+| Question type | Questions | a) | b) | c) |
+|---|---|---|---|---|
+| Endpoint | 21,974 | 14,096 (64%) | 7,878 | |
+| Superiority | 20,507 | 9,566 (47%) | 10,941 | |
+| Three-way | 7,882 | 1,198 (15%) | 0 | 6,684 |
+
+Share answered a), by sponsor and phase:
+
+| Question type | Not industry, not phase 3 | Not industry, phase 3 | Industry, not phase 3 | Industry, phase 3 |
+|---|---|---|---|---|
+| Endpoint | 17% | 28% | 93% | 100% |
+| Superiority | 4% | 42% | 63% | 98% |
+| Three-way | 0% | 1% | 11% | 41% |
+
+Checked: the entry holds exactly the 50,363 question ids of the question
+file, one letter each, and every letter is an option of its question type.
+
+Caveats:
+- Sponsor class and phase decide most answers. If the industry effect is
+  weaker among Winter 2027 read-outs than in past rounds, the entry is
+  wrong in a systematic way.
+- Winter 2027's question file differs from every past round: 44% industry
+  (past rounds 56 to 63%, training 79%), 22% phase 1 (3 to 9%), fewer
+  sites. The trials that read out may look more like past rounds, but that
+  is not known.
+- Registry records for past rounds were downloaded after those trials
+  finished; Winter 2027's are from before read-out. Fields such as site
+  lists and outcome lists can differ for that reason alone.
+- Winter 2025 and held-out training have been looked at many times.
+
+## 2026-11-23 (evening) Two additions tried after the entry: drug history, training selection
+
+Script: `python scripts/feature_additions.py`. Each addition is compared with
+the entry model on held-out training and on Winter 2025 (thresholds from
+Summer 2025). Summer 2026 was not read. Neither addition was adopted, so the
+entry file is unchanged.
+
+### Has the drug succeeded before
+
+`src/target_asof/history.py`, from the store's trial links (Open Targets
+26.09). Three flags per trial, using only the phase and start date of other
+trials of the same drug: a phase 4 trial started earlier (the drug was on
+the market), the same for the trial's own disease, and a phase 3 trial
+started earlier. Trials without a drug-to-target link get zeros (31% of
+training trials, 44% of Winter 2025).
+
+Share of trials with the flag: marketed 45% (training) and 46% (Winter
+2025); marketed for the same disease 30% and 31%; phase 3 before 60% and 55%.
+
+Share of a) answers on training superiority questions, linked trials: drug
+marketed 44.8% against 50.2% without; marketed for the same disease 49.5%
+against 44.8%; phase 3 before 46.8% against 46.9%.
+
+| Scored on | Features | AUC endpoint | AUC superiority | AUC three-way | F1 mean |
+|---|---|---|---|---|---|
+| Held-out training | Entry model | 0.736 | 0.718 | 0.671 | 58.1 |
+| Held-out training | + drug marketed (2 flags) | 0.737 | 0.715 | 0.669 | 57.9 |
+| Held-out training | + phase 3 before | 0.735 | 0.715 | 0.668 | 57.9 |
+| Winter 2025 | Entry model | 0.674 | 0.650 | 0.726 | 51.5 |
+| Winter 2025 | + drug marketed (2 flags) | 0.667 | 0.652 | 0.682 | 51.9 |
+| Winter 2025 | + phase 3 before | 0.673 | 0.651 | 0.682 | 51.8 |
+
+Change in mean AUC with the two "marketed" flags: -0.001 (-0.005 to +0.003)
+on held-out training, -0.014 (-0.049 to +0.000) on Winter 2025.
+
+Reading: no gain. A drug already on the market does not make a trial's
+questions more likely to be answered a) here, if anything slightly less for
+a new disease. Not adopted. Limits: the flags exist only for trials Open
+Targets could link to a target, and "succeeded" is read from phase alone,
+not from approvals by indication.
+
+### Training selected like a live round
+
+Idea (PLAN, reporting bias, point 5): keep only training trials whose
+results came soon after completion, since a live round only contains trials
+that reported in its window. Delay = months from primary completion to the
+first submission of results to ClinicalTrials.gov, from the registry
+records. Both dates exist for 7,285 of 7,292 training trials; quartiles
+12.0, 16.7 and 34.3 months.
+
+| Training trials | Trials | Questions | a) endpoint | a) superiority | a) three-way |
+|---|---|---|---|---|---|
+| All | 7,292 | 15,444 | 54.1% | 46.5% | 40.1% |
+| Results within 12 months | 2,192 | 4,602 | 50.6% | 44.7% | 39.7% |
+| Results within 18 months | 3,816 | 7,877 | 52.1% | 44.2% | 39.2% |
+| Results within 24 months | 4,620 | 9,452 | 53.5% | 46.0% | 40.1% |
+| Results after 24 months | 2,637 | 5,924 | 55.0% | 47.2% | 40.2% |
+| (Winter 2025, for comparison) | 314 | 605 | 82.5% | 63.6% | 10.9% |
+
+Fitted on the selected trials, scored on Winter 2025:
+
+| Fitted on | AUC endpoint | AUC superiority | AUC three-way | Change in mean AUC |
+|---|---|---|---|---|
+| All training | 0.674 | 0.650 | 0.726 | |
+| Results within 12 months | 0.656 | 0.636 | 0.730 | -0.009 (-0.042 to +0.025) |
+| Results within 18 months | 0.702 | 0.642 | 0.736 | +0.010 (-0.016 to +0.041) |
+| Results within 24 months | 0.685 | 0.645 | 0.753 | +0.010 (-0.010 to +0.038) |
+
+Reading:
+- The first check in the plan fails. Training trials that posted results
+  quickly are not more often positive than the rest (44.7% against 46.5% on
+  superiority questions). So speed of posting to the registry does not
+  explain why live rounds are 60 to 64% positive.
+- Fitting on the fast-reporting trials does not rank Winter 2025 questions
+  better. Not adopted.
+- This does not rule out reporting bias. Live rounds take answers from
+  journal articles and press releases, which can run ahead of registry
+  postings and favour positive results more. The registry delay is the
+  wrong clock for that. A closer test needs publication dates, which CT
+  Open's test files carry per source and its training file does not.
+- Held-out training cannot test this idea, since it is selected like the
+  rest of training. So this rests on Winter 2025 alone.
+
+### Not run yet
+
+Direction of effect needs the Open Targets `evidence` dataset and is not
+coded. (Genetic support by evidence source and through parent and child
+terms were run on 2026-11-24, below.)
+
+## 2026-11-23 (late) and 2026-11-24 Random forest against the entry's logistic regression
+
+Script: `python scripts/forest_check.py` (needs scikit-learn; run in
+Claude's workspace with scikit-learn 1.9.1 on the table written by
+`--export`). Model: `src/target_asof/forest.py`. Same 31 features, same
+answer rule. One forest per question type, 500 trees, the three-way forest
+fitted together with superiority questions. "Average" is the mean of the
+two models' chances. The script's logistic regression rows reproduce the
+entry model's numbers above exactly.
+
+Leaf size, chosen on held-out training (mean AUC over the three question
+types): 1: 0.677, 5: 0.706, 10: 0.712, 20: 0.713, 50: 0.710, 100: 0.707.
+Used: 20. Five random seeds give 0.712 to 0.715.
+
+| Fit, scored on | Model | AUC endpoint | AUC superiority | AUC three-way | F1 endpoint | F1 superiority | F1 three-way |
+|---|---|---|---|---|---|---|---|
+| Early training, held-out training | Logistic regression | 0.736 | 0.718 | 0.671 | 67.4 | 64.0 | 42.9 |
+| | Random forest | 0.726 | 0.731 | 0.681 | 64.7 | 66.7 | 43.2 |
+| | Average of the two | 0.739 | 0.729 | 0.677 | 66.8 | 66.4 | 42.7 |
+| Training, Winter 2025 | Logistic regression | 0.674 | 0.650 | 0.726 | 56.1 | 57.8 | 40.5 |
+| | Random forest | 0.782 | 0.666 | 0.675 | 71.3 | 59.3 | 48.0 |
+| | Average of the two | 0.729 | 0.659 | 0.709 | 59.9 | 58.9 | 48.0 |
+| Training + Summer 2025, Winter 2025 | Logistic regression | 0.691 | 0.660 | 0.706 | 53.1 | 58.9 | 30.7 |
+| | Random forest | 0.795 | 0.715 | 0.692 | 62.4 | 66.0 | 48.0 |
+| | Average of the two | 0.742 | 0.683 | 0.682 | 63.4 | 60.8 | 40.5 |
+
+Change in mean AUC against logistic regression (bootstrap over trials):
+
+| Fit, scored on | Random forest | Average of the two |
+|---|---|---|
+| Early training, held-out training | +0.005 (-0.008 to +0.018) | +0.007 (+0.001 to +0.013) |
+| Training, Winter 2025 | +0.025 (-0.047 to +0.085) | +0.016 (-0.014 to +0.046) |
+| Training + Summer 2025, Winter 2025 | +0.048 (-0.040 to +0.125) | +0.018 (-0.039 to +0.055) |
+
+Thresholds for the forest come from out-of-bag scores whenever the
+reference round is part of the fit (a forest's scores for rows it was grown
+on are too confident).
+
+An earlier version of this table (2026-11-23) averaged ranks instead of
+chances. Ranks depend on which other questions are in the table, which is
+wrong for a live question file, so it was replaced. The numbers moved by
+less than 0.015 AUC.
+
+### Summer 2026, scored once for the average
+
+Thomas chose the average on 2026-11-24. Fit on training + Winter 2025 +
+Summer 2025, thresholds from those two rounds, same as for the logistic
+regression entry. `python scripts/forest_check.py --leaf 20 --final average`.
+
+| Model | AUC endpoint | AUC superiority | F1 endpoint | F1 superiority | F1 three-way | F1 mean | Balanced accuracy mean |
+|---|---|---|---|---|---|---|---|
+| Logistic regression (the entry, scored 2026-11-23) | 0.853 | 0.763 | 82.9 | 66.8 | 49.4 | 66.4 | 66.3 |
+| Average of the two | 0.846 | 0.776 | 47.0 | 72.4 | 32.5 | 50.7 | 57.1 |
+
+Reading:
+- The two models rank Summer 2026 questions equally well (AUC within
+  0.013 either way). The average is far worse on macro-F1 for endpoint and
+  three-way questions.
+- Looked at without the answers: the average answers a) on 93% of the 56
+  endpoint questions, the logistic regression on 77% (the reference rounds
+  have 77% a)). The 56 questions come from 22 trials, several questions of
+  one trial share a score, and a group of them sits just above the
+  average's threshold (0.49) and just below the logistic regression's.
+  On three-way questions the average answers "treatment won" once in 40,
+  wrongly, which alone takes macro-F1 from 49.4 to 32.5.
+- So this is a threshold landing on one side of a few trials, not a worse
+  model. It cuts both ways: the logistic regression's 82.9 on endpoint
+  questions is as fragile as the average's 47.0.
+- What it does settle: there is no evidence that the forest or the average
+  improves an entry. The gain on held-out training is +0.007 AUC, the gain
+  on Winter 2025 is not clear of zero, and the one untouched round came
+  out worse on the metric that is ranked. The entry stays the logistic
+  regression one. No forest entry was built.
+- What it shows about the entry itself: on a round of about 100 trials,
+  macro-F1 can move by tens of points with the threshold. The entry's
+  thresholds were not tuned on Summer 2026 and are not being tuned now.
+
+## 2026-11-24 Genetic support by evidence source, and through parent and child terms
+
+After Thomas ran `scripts/ingest_extras.py --release 26.09` (64,021 disease
+parent links; 12.5 million yearly rows for nine genetic data sources).
+`python scripts/feature_additions.py`, sections 5c and 5d. Logistic
+regression entry model, held-out training and Winter 2025.
+
+Share of trials with support at start, by kind of source:
+
+| | Training | Winter 2025 | Summer 2025 |
+|---|---|---|---|
+| GWAS credible sets | 3.3% | 6.7% | 8.3% |
+| Rare-variant burden | 0% | 0% | 0% |
+| Curated sources (ClinVar, Genomics England, Orphanet and others) | 5.1% | 3.8% | 2.9% |
+| Any (the entry's feature) | 6.8% | 9.2% | 10.0% |
+| Only on a direct parent term | 0.6% | 1.9% | 2.1% |
+| Only on a direct child term | 1.2% | 1.3% | 2.1% |
+
+Share of a) answers, training superiority questions on linked trials: GWAS
+support 66.6% (290 questions) against 45.8% without; curated support 58.1%
+(427) against 45.9%; support only on a parent term 30% (40 questions);
+only on a child term 38.7% (93) against 46.9%.
+
+| Scored on | Features | AUC endpoint | AUC superiority | AUC three-way | Change in mean AUC |
+|---|---|---|---|---|---|
+| Held-out training | Entry model | 0.736 | 0.718 | 0.671 | |
+| Held-out training | + support by source | 0.735 | 0.713 | 0.673 | -0.001 (-0.004 to +0.001) |
+| Held-out training | By source instead of overall | 0.735 | 0.709 | 0.673 | -0.003 (-0.007 to +0.001) |
+| Held-out training | + parent or child term | 0.733 | 0.717 | 0.672 | -0.001 (-0.003 to +0.001) |
+| Winter 2025 | Entry model | 0.674 | 0.650 | 0.726 | |
+| Winter 2025 | + support by source | 0.675 | 0.648 | 0.726 | -0.000 (-0.007 to +0.007) |
+| Winter 2025 | By source instead of overall | 0.674 | 0.652 | 0.719 | -0.000 (-0.014 to +0.002) |
+| Winter 2025 | + parent or child term | 0.675 | 0.648 | 0.730 | +0.000 (-0.001 to +0.007) |
+
+Reading:
+- Neither addition changes the model. Not adopted.
+- GWAS-supported trials do succeed more often than trials with curated
+  support (66.6% against 58.1%), but with 3 to 8% of trials the split adds
+  nothing a single support flag does not already carry.
+- Widening to parent and child terms finds few extra trials, and those
+  succeed less often than average, not more. Exact matching was not the
+  thing holding genetics back.
+- No trial has rare-variant burden support at its start. Not checked why;
+  burden evidence is recent and may simply postdate these trials' starts.
+
+## 2026-11-24 Leaderboard scoring, text features, a new rule, and a second entry file
+
+### How ct-open.net scores three-way questions
+
+Thomas copied the site's scoring text and the Winter 2025 leaderboard.
+Balanced accuracy is "accuracy on the positive class and on the negative
+class" for every question type. So three-way questions are scored in two
+classes: a significant difference in either direction against "no
+difference". Check: always answering "no difference" on the repository's
+Winter 2025 file gives macro-F1 46.08 and balanced accuracy 50.00 under
+that reading, exactly the leaderboard's HINT row (46.08, 50.00). With three
+classes it would be 30.7. This also confirms the leaderboard uses the
+repository's Winter 2025 file.
+
+`ctopen.score_choices` and `scripts/entry_checks.py` now score this way.
+**All three-way macro-F1 values in the sections above (2026-11-23) were
+computed with three classes and are not comparable with the leaderboard.**
+Endpoint and superiority values are unaffected.
+
+### Text features
+
+Scripts: `scripts/export_tables.py` (where the store is), then
+`scripts/text_check.py` (needs scikit-learn; run in Claude's workspace).
+Code: `src/target_asof/textfeat.py`. Per text field, a TF-IDF bag of words
+and word pairs and a logistic regression to "a) is right"; its log-odds
+become one feature of the entry model, made out of fold by trial for the
+fitted rows.
+
+Change in mean AUC when one field is added to the entry model:
+
+| Field | Held-out training | Winter 2025 |
+|---|---|---|
+| Outcome measure (name, description, time frame) | +0.027 (+0.010 to +0.043) | +0.027 (-0.041 to +0.081) |
+| Title | +0.022 (+0.004 to +0.042) | +0.006 (-0.037 to +0.060) |
+| Conditions | +0.021 (+0.003 to +0.038) | +0.034 (-0.014 to +0.087) |
+| Brief summary | +0.019 (+0.001 to +0.038) | +0.048 (-0.003 to +0.102) |
+| Arm descriptions | +0.010 (-0.004 to +0.023) | +0.013 (-0.022 to +0.057) |
+| Answer options | +0.001 (-0.010 to +0.011) | -0.011 (-0.058 to +0.035) |
+| Intervention names | -0.011 (-0.024 to +0.002) | +0.005 (-0.039 to +0.058) |
+| All seven | +0.033 (+0.013 to +0.053) | +0.040 (-0.015 to +0.104) |
+| The four clear of zero on held-out training | +0.034 (+0.014 to +0.054) | +0.055 (+0.003 to +0.113) |
+
+The four were picked on held-out training alone (first four rows), then
+checked on Winter 2025.
+
+| Scored on | Model | AUC endpoint | AUC superiority | AUC three-way |
+|---|---|---|---|---|
+| Held-out training | Entry model (31 features) | 0.736 | 0.718 | 0.671 |
+| Held-out training | + four text features | 0.739 | 0.767 | 0.724 |
+| Winter 2025 | Entry model | 0.674 | 0.650 | 0.726 |
+| Winter 2025 | + four text features | 0.777 | 0.700 | 0.740 |
+
+Reading:
+- First addition since the registry features that is clear of zero on
+  both sets. Adopted.
+- What the text models learn is disease area and kind of endpoint. Words
+  pulling toward a): psoriasis, LDL, HbA1c, hypercholesterolemia, migraine,
+  "percent change", "week 24". Pulling away: cancer, survival, overall
+  survival, Alzheimer, fibrosis, "phase II".
+- Checked for wording that gives away a result ("did not meet", "was
+  terminated", "results showed" and the like) in titles and summaries: 17
+  of 7,292 training trials, 1 of 314 in Winter 2025, 16 of 3,419 in Winter
+  2027. None of those words is among the heavily weighted ones.
+- With the text features the industry-sponsor weight is no longer the
+  largest (0.46 to 0.52; the outcome-measure text feature is 0.74 to 0.83).
+- A random forest on the same columns: held-out AUC 0.730 / 0.749 / 0.740,
+  Winter 2025 0.753 / 0.686 / 0.719. Not better than the logistic
+  regression with text. Not pursued.
+
+### Answer rule, rescored the leaderboard's way
+
+Macro-F1 (and balanced accuracy) x 100, leaderboard scoring.
+
+| Scored on | Model | Rule | F1 endpoint | F1 superiority | F1 three-way | BA endpoint | BA superiority | BA three-way |
+|---|---|---|---|---|---|---|---|---|
+| Held-out | Entry | above 0.5 | 65.0 | 64.3 | 61.0 | 65.5 | 64.3 | 61.3 |
+| Held-out | Entry | above share of a) in fit data | 67.0 | 64.6 | 62.5 | 67.0 | 64.9 | 63.3 |
+| Held-out | Entry | threshold from reference data | 67.4 | 64.0 | 64.3 | 67.4 | 64.0 | 64.3 |
+| Held-out | Entry + text | above 0.5 | 67.0 | 69.7 | 65.3 | 67.3 | 69.6 | 65.2 |
+| Held-out | Entry + text | above share of a) in fit data | 68.5 | 69.3 | 64.6 | 68.5 | 69.7 | 65.3 |
+| Held-out | Entry + text | threshold from reference data | 68.5 | 69.8 | 65.9 | 68.4 | 69.8 | 65.8 |
+| Winter 2025 | Entry | above 0.5 | 51.2 | 58.3 | 63.4 | 56.1 | 62.8 | 63.4 |
+| Winter 2025 | Entry | above share of a) in fit data | 53.4 | 61.0 | 68.0 | 63.7 | 64.6 | 76.9 |
+| Winter 2025 | Entry | threshold from Summer 2025 | 56.1 | 57.8 | 57.6 | 57.3 | 58.0 | 56.2 |
+| Winter 2025 | Entry + text | above 0.5 | 67.7 | 61.0 | 78.1 | 76.4 | 66.5 | 78.1 |
+| Winter 2025 | Entry + text | above share of a) in fit data | 67.5 | 61.7 | 65.9 | 78.5 | 66.4 | 71.7 |
+| Winter 2025 | Entry + text | threshold from Summer 2025 | 54.1 | 63.6 | 46.1 | 53.9 | 64.3 | 50.0 |
+
+For comparison, the Winter 2025 leaderboard (macro-F1 / balanced accuracy):
+
+| Model | Endpoint | Superiority | Comparative effect |
+|---|---|---|---|
+| Random Forest | 66.60 / 71.54 | 55.39 / 63.76 | 80.70 / 79.12 |
+| Feed-Forward NN | 67.74 / 72.29 | 54.23 / 57.91 | 58.87 / 74.60 |
+| KNN + Random Forest | 65.49 / 70.78 | 54.87 / 63.55 | 75.45 / 72.87 |
+| L2 Logistic Regression | 62.38 / 70.56 | 54.46 / 58.58 | 65.01 / 67.55 |
+| Gemini-3.1-Pro Preview | 78.42 / 87.59 | 68.05 / 71.52 | 52.02 / 51.99 |
+| O3-mini + RAG | 76.88 / 73.48 | 69.21 / 69.18 | 56.81 / 57.14 |
+
+Reading:
+- The rule adopted on 2026-11-23 (a threshold copied from another live
+  round) is the worst of the three on Winter 2025 for both models. It was
+  chosen partly on three-class three-way scores, which were the wrong
+  scoring. It is replaced.
+- New rule: a) when the score is above the share of a) in the fitting
+  data. Reason: balanced accuracy does not depend on the mix of answers in
+  a round, and its best cut is at the fit data's base rate. Held-out
+  training cannot separate the rules (all within 2 points).
+- With text and either training-scale rule, Winter 2025 is at the level of
+  the leaderboard's traditional baselines: endpoint 67.5 to 67.7 (theirs
+  62.4 to 67.7), superiority 61.0 to 61.7 (theirs 54.2 to 55.4), three-way
+  65.9 to 78.1 (theirs 58.9 to 80.7). Balanced accuracy likewise: 76 to 79,
+  66 to 67, 72 to 78.
+- Against the language models: below on endpoint (78.4 best) and
+  superiority (68 to 69), above on comparative effect (50 to 57).
+- Change in mean macro-F1 from adding text, new rule: +2.8 (+0.6 to +5.1)
+  on held-out training, +4.2 (-1.3 to +9.8) on Winter 2025.
+- Not strictly "as of the time": registry text and fields for Winter 2025
+  trials were downloaded in November 2026, after they read out. The
+  leaderboard baselines very likely had the same advantage. And Winter
+  2025 has been used to choose among options many times, so our number on
+  it is optimistic by an unknown amount.
+- Three-way macro-F1 swings between 66 and 78 with the rule, on 55
+  questions with 8 differences. For macro-F1 a stricter cut is better when
+  differences are rare; for balanced accuracy the base-rate cut is. The
+  two metrics pull apart here and both are ranked.
+
+### Summer 2026, scored once for the new model
+
+`python scripts/text_entry.py --check`. Entry features + four text
+features, new rule, fitted on training + Winter 2025 + Summer 2025.
+Leaderboard scoring. Third model scored on Summer 2026.
+
+| Model | AUC endpoint | AUC superiority | F1 endpoint | F1 superiority | F1 three-way | BA endpoint | BA superiority | BA three-way |
+|---|---|---|---|---|---|---|---|---|
+| Entry (2026-11-23), threshold from live rounds | 0.853 | 0.763 | 82.9 | 66.8 | 49.4 | | | 50.0 |
+| Entry + text, new rule | 0.908 | 0.765 | 86.3 | 69.2 | 44.0 | 88.1 | 69.4 | 80.8 |
+
+Reading:
+- Endpoint and superiority improve on the untouched round as well (AUC
+  0.853 to 0.908 on endpoint; superiority unchanged in AUC, +2.4 F1).
+- Three-way: Summer 2026 has one significant difference among 40
+  questions. The new model answers "difference" 16 times, including that
+  one, so balanced accuracy is 80.8 and macro-F1 44.0. The old entry
+  answered "no difference" 40 times (49.4 and 50.0). With one positive
+  this says nothing either way, but it shows the price of the new rule
+  when differences are rare: many false "difference" answers.
+- Not adjusted after seeing this. If the three-way cut is to be stricter,
+  that is a judgment call for Thomas, not something these data can decide.
+
+### Second entry file
+
+`entries/winter-2027-text/entry.json`, built with
+`python scripts/text_entry.py --name winter-2027-text` in Claude's
+workspace and copied to the Mac. Not uploaded. `entries/winter-2027/` (the
+2026-11-23 entry) is left as it was, for comparison. Fit on training +
+Winter 2025 + Summer 2025 + Summer 2026 (17,249 questions, 7,961 trials),
+35 features. Thresholds: endpoint 0.562, superiority 0.485, three-way 0.391
+(three-way changed to 0.5 the same evening, see the next section; the
+three-way row below is from before that change).
+
+| Question type | Questions | a) | b) | c) | Answers changed from the first entry |
+|---|---|---|---|---|---|
+| Endpoint | 21,974 | 11,412 (52%) | 10,562 | | 15% |
+| Superiority | 20,507 | 7,559 (37%) | 12,948 | | 17% |
+| Three-way | 7,882 | 2,739 (35%) | 0 | 5,143 | 20% |
+
+Share answered a), by sponsor and phase (first entry in brackets):
+
+| Question type | Not industry, not phase 3 | Not industry, phase 3 | Industry, not phase 3 | Industry, phase 3 |
+|---|---|---|---|---|
+| Endpoint | 14% (17%) | 12% (28%) | 78% (93%) | 84% (100%) |
+| Superiority | 6% (4%) | 23% (42%) | 50% (63%) | 84% (98%) |
+| Three-way | 4% (0%) | 14% (1%) | 35% (11%) | 72% (41%) |
+
+Checked: the same 50,363 question ids as the question file, one letter
+each, every letter an option of its question type.
+
+## 2026-11-24 (evening) Three-way cut, and an agent pilot
+
+### Three-way cut set to 0.5
+
+Thomas left the choice to Claude. For three-way questions the text entry
+now answers a) only when the score is above 0.5, instead of above the fit
+data's share of a) (0.39). Reason: significant differences are 3 to 15% of
+three-way answers in the live rounds seen so far, and the base-rate cut
+answered "difference" on 35% of Winter 2027's three-way questions. On the
+two checking sets, with the text model, 0.5 was at least as good on both
+metrics: held-out training macro-F1 65.3 against 64.6 (balanced accuracy
+65.2 against 65.3), Winter 2025 78.1 against 65.9 (78.1 against 71.7).
+Endpoint and superiority answers are unchanged. Summer 2026 was not scored
+again: it has one significant difference among 40 three-way questions and
+could not tell the two cuts apart.
+
+`entries/winter-2027-text/entry.json` rebuilt: three-way a) 1,828 of 7,882
+(23%; before 2,739). By sponsor and phase: not industry 1 to 4%, industry
+not phase 3 21%, industry phase 3 56%. Same checks passed. Not uploaded.
+
+### Agent pilot: is anything public about these trials yet?
+
+Claude searched the web by hand (one search per trial, trial id plus drug
+and sponsor) for 10 Winter 2027 trials drawn at random from the 948 marked
+completed with a primary completion date up to June 2026, and for 2 drawn
+at random from the 183 completed industry phase 3 trials. The plan was 20;
+it was cut short because the pattern was the same every time.
+
+| What the search found | Trials (of 12) |
+|---|---|
+| A result for this trial (paper, abstract, press release, posted results) | 0 |
+| Only the registry record and copies of it | 9 |
+| Indirect: a later-phase or repeat trial of the same drug has since been registered | 3 (HRS-5346, SHR-4597, CPL-01) |
+| Indirect: an earlier-phase result for the same drug | 2 (CPL-01, SAL003) |
+
+Reading:
+- With one search per trial, no trial's own result was found. The random
+  sample is mostly small phase 1 and academic trials; these rarely get a
+  press release.
+- What does turn up is the drug's history around the trial: a phase 2
+  registered after a phase 1, a second phase 3 registered after the first,
+  an earlier press release. That is the kind of information an agent
+  would add.
+- This was a shallow look: one query, English, no company or
+  Chinese-language pages opened. A deeper search would find more. It does
+  not show that results are never public, only that they are not easy to
+  find for a typical trial in this file.
+- Not run with a language model in a loop, and nothing from the pilot went
+  into the entry.
+
 ## Not yet run
 
 - The audit against archived Open Targets releases.

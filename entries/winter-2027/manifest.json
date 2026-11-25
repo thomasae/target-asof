@@ -1,0 +1,176 @@
+{
+  "made": "2026-11-24T04:25:06+00:00",
+  "model": "registry (target_asof.entry)",
+  "questions": {
+    "file": "../CT_Open/live/winter_2027_questions.json",
+    "sha256_16": "045bdb4e52de09d2",
+    "n_questions": 50363,
+    "n_trials": 3419
+  },
+  "auxiliary": {
+    "file": "../CT_Open/live/winter_2027_auxiliary.json",
+    "sha256_16": "311d400853a50688"
+  },
+  "train": [
+    {
+      "file": "../CT_Open/datasets/Train_2025_part1.pickle",
+      "sha256_16": "223f102a4671bebd"
+    },
+    {
+      "file": "../CT_Open/datasets/Train_2025_part2.pickle",
+      "sha256_16": "cf660be6374234da"
+    },
+    {
+      "file": "../CT_Open/datasets/Train_2025_part3.pickle",
+      "sha256_16": "941d6ec25e158d7a"
+    },
+    {
+      "file": "../CT_Open/datasets/Winter_2025.pickle",
+      "sha256_16": "849c36f258a84787"
+    },
+    {
+      "file": "../CT_Open/datasets/Summer_2025.pickle",
+      "sha256_16": "1b01f622d68c42d5"
+    },
+    {
+      "file": "../CT_Open/live/summer_2026_with_answers.pickle",
+      "sha256_16": "e7d0761a4940d16a"
+    }
+  ],
+  "thresholds_from": [
+    "../CT_Open/datasets/Winter_2025.pickle",
+    "../CT_Open/datasets/Summer_2025.pickle",
+    "../CT_Open/live/summer_2026_with_answers.pickle"
+  ],
+  "share_of_a_in_those_rounds": {
+    "ComparativeEffect": 0.05555555555555555,
+    "Endpoint": 0.7695035460992907,
+    "Superiority": 0.5989847715736041
+  },
+  "thresholds": {
+    "ComparativeEffect": 0.5862438385161501,
+    "Endpoint": 0.47061641172273994,
+    "Superiority": 0.411472608303799
+  },
+  "features": [
+    "r_phase1",
+    "r_phase2",
+    "r_phase3",
+    "r_industry",
+    "r_government",
+    "r_randomized",
+    "r_open_label",
+    "r_double_blind",
+    "r_crossover",
+    "r_treatment_purpose",
+    "r_prevention_purpose",
+    "r_log_arms",
+    "r_log_conditions",
+    "r_biological",
+    "r_device_or_procedure",
+    "r_behavioral",
+    "r_healthy_volunteers",
+    "r_children",
+    "r_log_countries",
+    "r_log_sites",
+    "r_us",
+    "r_china",
+    "r_log_primary_outcomes",
+    "r_log_secondary_outcomes",
+    "q_primary",
+    "q_safety",
+    "q_pk",
+    "q_vs_placebo",
+    "g_support",
+    "g_support_phase3",
+    "g_not_linked"
+  ],
+  "l2": 10.0,
+  "pool_three_way": true,
+  "feature_cache": "data/derived/trial_features_26.09.csv",
+  "fit": {
+    "n_questions": 17249,
+    "n_trials": 7961
+  },
+  "coverage": {
+    "support": {
+      "none linked": 1971,
+      "no": 1189,
+      "yes": 259
+    }
+  },
+  "trial_feature_means": {
+    "fit data": {
+      "r_phase1": 0.037,
+      "r_phase2": 0.404,
+      "r_phase3": 0.618,
+      "r_industry": 0.773,
+      "r_government": 0.041,
+      "r_randomized": 0.998,
+      "r_open_label": 0.203,
+      "r_double_blind": 0.766,
+      "r_crossover": 0.032,
+      "r_treatment_purpose": 0.894,
+      "r_prevention_purpose": 0.079,
+      "r_log_arms": 1.286,
+      "r_log_conditions": 0.836,
+      "r_biological": 0.118,
+      "r_device_or_procedure": 0.041,
+      "r_behavioral": 0.13,
+      "r_healthy_volunteers": 0.07,
+      "r_children": 0.141,
+      "r_log_countries": 1.415,
+      "r_log_sites": 3.0,
+      "r_us": 0.706,
+      "r_china": 0.101,
+      "r_log_primary_outcomes": 0.812,
+      "r_log_secondary_outcomes": 1.856,
+      "g_support": 0.071,
+      "g_support_phase3": 0.052,
+      "g_not_linked": 0.319
+    },
+    "this round": {
+      "r_phase1": 0.218,
+      "r_phase2": 0.469,
+      "r_phase3": 0.422,
+      "r_industry": 0.438,
+      "r_government": 0.036,
+      "r_randomized": 1.0,
+      "r_open_label": 0.305,
+      "r_double_blind": 0.62,
+      "r_crossover": 0.039,
+      "r_treatment_purpose": 0.807,
+      "r_prevention_purpose": 0.114,
+      "r_log_arms": 1.277,
+      "r_log_conditions": 0.884,
+      "r_biological": 0.113,
+      "r_device_or_procedure": 0.078,
+      "r_behavioral": 0.137,
+      "r_healthy_volunteers": 0.211,
+      "r_children": 0.115,
+      "r_log_countries": 0.92,
+      "r_log_sites": 1.634,
+      "r_us": 0.346,
+      "r_china": 0.282,
+      "r_log_primary_outcomes": 0.929,
+      "r_log_secondary_outcomes": 1.649,
+      "g_support": 0.076,
+      "g_support_phase3": 0.039,
+      "g_not_linked": 0.576
+    }
+  },
+  "choices": {
+    "ComparativeEffect": {
+      "c": 6684,
+      "a": 1198
+    },
+    "Endpoint": {
+      "a": 14096,
+      "b": 7878
+    },
+    "Superiority": {
+      "b": 10941,
+      "a": 9566
+    }
+  }
+}

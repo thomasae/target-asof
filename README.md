@@ -29,7 +29,7 @@ have, forecasts tested on it look better than they are.
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,mcp]"
-pytest                                   # 26 tests on synthetic data
+pytest                                   # tests on synthetic data
 
 # 1. Reconstructed history, from a recent release (26.03 or later)
 target-asof urls 26.09                   # prints the download command
@@ -85,6 +85,15 @@ src/target_asof/
   audit.py       reconstructed versus archived
   trials.py      links trials to target-disease pairs, evidence at trial start
   ctopen.py      reads CT Open benchmarks, writes predictions, scores, baselines
+  registry.py    ClinicalTrials.gov records for CT Open trials
+  regfeat.py     features from the registry record and the question
+  entry.py       the model behind a live CT Open entry
+  history.py     a drug's earlier trials, reporting delay
+  extras.py      genetic support by data source and through related disease terms
+  forest.py      random forest scorer (needs scikit-learn)
+  textfeat.py    text features for the entry model (needs scikit-learn)
+  llm.py         minimal client for the Anthropic Messages API
+  trialagent.py  language-model step for a live round: prompt, reply, combination
   cli.py         command line
   mcp_server.py  the agent-facing tool
 tests/           synthetic tables shaped like the real schemas

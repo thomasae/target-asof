@@ -1,6 +1,6 @@
 # Plan
 
-Last updated: 2026-11-23
+Last updated: 2026-11-24
 
 ## Goal
 
@@ -63,13 +63,35 @@ builds on it.
         weighted accuracy and macro-F1, not on cross-entropy. See `RESULTS.md`.
   - [x] Phase and comparator as features. Done 2026-11-23: strong inside
         training, no gain on Winter or Summer. See `RESULTS.md`.
-  - [ ] Disease area and already-approved drugs as features (lower priority
-        until training is selected like a live round).
+  - [x] Already-approved drugs as a feature. Tried 2026-11-23 (evening) as
+        "drug history" from the store's trial links: no gain, not adopted.
+        See `RESULTS.md`.
+  - [ ] Disease area as a feature. Hashed disease terms from the registry did
+        not help (2026-11-23). Therapeutic area from the Open Targets
+        `disease` dataset not tried.
+  - [x] Registry features (2026-11-23) and the entry model built on them
+        (`entry.py`, 2026-11-23 evening): one score per question, answer
+        thresholds taken from recent rounds, a three-way rule that beats
+        always answering "no difference" on held-out training.
   - [x] One command that builds an entry for any round
         (`scripts/make_entry.py`). Done 2026-11-23.
-  - [ ] Match training selection to the live rounds (reporting bias,
-        point 5). Now the main modelling step.
-  - [ ] Widen disease matching to parent and child terms.
+  - [x] Match training selection to the live rounds (reporting bias,
+        point 5). Tried 2026-11-23 (evening) with the registry's results
+        date: fast-reporting training trials are not more often positive,
+        and fitting on them does not help. Not adopted. See `RESULTS.md`.
+  - [x] Widen disease matching to parent and child terms. Run 2026-11-24:
+        few extra trials, no gain, not adopted. See `RESULTS.md`.
+  - [x] Genetic support split by evidence source. Run 2026-11-24: no gain,
+        not adopted.
+  - [x] Text features (outcome measure, title, conditions, summary). Run
+        2026-11-24: clear gain on held-out training and Winter 2025.
+        Adopted, with a new answer rule. Winter 2025 is now at the level of
+        the leaderboard's traditional baselines.
+  - [x] Random forest, and its average with the logistic regression. Run
+        2026-11-23 and 24: not better where it counts, not adopted.
+  - [ ] Genetic support by direction of effect. Not coded. Needs the
+        `evidence` dataset (large) and the action type from
+        `drug_mechanism_of_action`; look at the real columns first.
   - [x] One model combining support, trial age and the previous round's base
         rate, scored on both test sets. Done 2026-11-22 (`model.py`), see
         `RESULTS.md`. Consistent small gain on Summer, not significant.
@@ -90,6 +112,9 @@ builds on it.
       evidence masked to the trial's start date. Evaluate on CT Open's past
       benchmarks.
 - [ ] **M6 Live entry.** Submit to the next CT Open quarterly round.
+      Winter 2027 entry file built 2026-11-23 (`entries/winter-2027/`), for
+      Thomas to review. Not uploaded. Deadline 1 December 2026, Los Angeles
+      time. Employer approval and the ct-open.net account come first.
 
 ## First weekend (M1), step by step
 
@@ -107,7 +132,47 @@ builds on it.
    trial you know, then `target-asof trial-features --out features.csv`.
 8. Record what happened in `LOG.md`.
 
+## Next steps (as of 2026-11-24)
+
+For Thomas, in a normal terminal, from the project root:
+
+1. `.venv/bin/pytest` (95 tests passed in Claude's workspace; the 10 forest
+   and text tests are skipped unless scikit-learn is installed), then commit
+   and push.
+2. Two entry files exist, neither uploaded. `entries/winter-2027-text/`
+   (2026-11-24: with text features and the new answer rule) is the one
+   Claude recommends. `entries/winter-2027/` is the first one, kept for
+   comparison. Review with the manifests and `RESULTS.md`, then decide.
+   Open judgment call: how strict the three-way cut should be.
+   Rebuilding the text entry needs scikit-learn:
+   `python scripts/export_tables.py`, then
+   `python scripts/text_entry.py --name winter-2027-text`.
+3. Done 2026-11-24: the two genetics additions and the random forest were
+   run. None was adopted; the entry file is unchanged.
+   Only one entry can be submitted (the latest is kept). The first entry
+   is kept on disk only to score both after the round reads out.
+3b. Language-model pilot (M5), on the Mac, with `ANTHROPIC_API_KEY` set in
+   the shell: `.venv/bin/python scripts/run_agent.py --limit 100 --dry-run`,
+   then without `--dry-run`, then read
+   `entries/winter-2027-agent/replies.jsonl`, then `--build`. About 120
+   calls and 290,000 input tokens for 100 trials. It cannot be validated on
+   past rounds, so the combination is capped (see `trialagent.py`).
+4. For the audit (M2, M3): `sh scripts/download_extras.sh audit`, then for
+   each of 21.11, 23.12 and 24.09:
+   `.venv/bin/target-asof ingest-release data/<release>/association_by_datatype_direct --release <release> --datatype genetic_association`
+   and `.venv/bin/target-asof audit --release <release>`.
+
+Still open after that: direction of effect, the language-model step (M5),
+and the questions in the entry's caveats (how much the industry-sponsor
+feature should be trusted in a round that is 44% industry).
+
 ## CT Open, what is known so far
+
+Update 2026-11-23: ct-open.net is live. Winter 2027 is open until 1 December
+2026. Questions and an auxiliary file of registry records are downloaded as
+JSON; an entry is JSON with one letter per question; ranking is by macro-F1
+and balanced accuracy on the questions that read out. The points below were
+written on 2026-11-16 and are partly superseded by this.
 
 - Four rounds a year. Predictions must be in before the window opens:
   30 November (Winter), last day of February (Spring), 31 May (Summer),
@@ -161,6 +226,10 @@ How we handle it:
    date, results first posted). First check: does the positive share among
    fast-reporting training trials rise from 46% toward the 60 to 64% seen in
    test? That also tests the explanation itself.
+   **Result, 2026-11-23:** it does not rise (44.7% for results within 12
+   months). Registry posting speed is not the selection at work. Live
+   rounds take answers from articles and press releases, so the clock to
+   test next is the publication date, which the training file lacks.
 6. **Later, if needed:** weight by the estimated chance of reporting, using
    all completed trials in `clinical_report` as the denominator.
 

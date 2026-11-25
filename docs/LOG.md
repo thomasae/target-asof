@@ -2,6 +2,124 @@
 
 Newest first. One entry per session: what was done, what was learned, what is next.
 
+## 2026-11-24 (with Claude)
+
+Done
+- Thomas downloaded `disease` and `association_by_datasource_direct`
+  (26.09) and ran `scripts/ingest_extras.py`. Column names confirmed, see
+  `DATA_NOTES.md`.
+- Ran sections 5c and 5d of `scripts/feature_additions.py`: genetic support
+  by evidence source, and through parent and child disease terms. No gain
+  from either. Not adopted.
+- `forest.py` and `scripts/forest_check.py`: random forest and its average
+  with the logistic regression, run in Claude's workspace (scikit-learn is
+  not in the shell on the Mac). The average now means the mean of the two
+  chances, not of ranks.
+- Thomas chose the average. Summer 2026 scored once for it: same ranking
+  as the logistic regression (AUC 0.846 and 0.776 against 0.853 and 0.763),
+  much worse macro-F1 (50.7 against 66.4 mean). Entry not rebuilt; it stays
+  the logistic regression one. Not uploaded.
+- Later the same day. Thomas sent the Winter 2025 leaderboard and the
+  site's scoring text: three-way questions are scored in two classes.
+  `ctopen.score_choices` and `entry_checks.py` changed to match; yesterday's
+  three-way numbers were three-class and not comparable.
+- `textfeat.py`, `scripts/export_tables.py`, `scripts/text_check.py`,
+  `scripts/text_entry.py`: four text features (outcome measure, title,
+  conditions, summary). Clear gain on held-out training and on Winter 2025.
+- Answer rule changed to "above the share of a) in the fitting data". The
+  rule from yesterday was the worst of three on Winter 2025.
+- Summer 2026 scored once for the new model: endpoint 86.3, superiority
+  69.2, three-way 44.0 macro-F1 (balanced accuracy 88.1, 69.4, 80.8).
+- Built `entries/winter-2027-text/entry.json` next to the first entry. Not
+  uploaded.
+- 95 tests pass in Claude's workspace (10 of them need scikit-learn).
+- Evening: three-way cut set to 0.5 and the text entry rebuilt. Agent
+  pilot by hand on 12 Winter 2027 trials: no trial's own result found with
+  one search each; indirect signals (follow-on trials, earlier-phase
+  results) for 4. See `RESULTS.md`.
+- Language-model step built, not yet run with a model: `llm.py` (Anthropic
+  Messages API, standard library only), `trialagent.py` (one call per
+  trial for all its questions, no web search, reply parsing, capped
+  combination with the fitted score), `scripts/run_agent.py` (dry run,
+  resumable run, `--build` for an entry). Tested with a fake model; 101
+  tests pass in Claude's workspace. Thomas chose: Anthropic API, a pilot
+  of 100 trials first, no search first.
+
+Learned
+- Text was the missing piece, not the model class: it carries disease area
+  and kind of endpoint.
+- I chose yesterday's rule on the wrong scoring and on the idea that the
+  share of a) answers should match the live round. For balanced accuracy
+  that idea is wrong.
+- On a round of about 100 trials, macro-F1 swings by tens of points with
+  where a threshold falls among a few trials. The entry's score will be
+  noisy for the same reason.
+- None of five additions after the first entry (drug history, training
+  selection, genetics by source, wider disease matching, random forest)
+  improved it. The limit is not the model class or the genetics detail.
+
+Not done, and why
+- Direction of effect: not coded. Needs the `evidence` dataset.
+- The audit against archived releases: downloads not made.
+- The language-model step: not started.
+
+Next
+- See "Next steps" in `PLAN.md`.
+
+## 2026-11-23, evening (with Claude)
+
+Done
+- `entry.py`: the entry model. One score per question (chance that option
+  a) is right), thresholds taken from recent rounds, never answers
+  "treatment worse". The three-way score is fitted together with
+  superiority questions. 12 tests.
+- `scripts/entry_checks.py`: decision rules, the model without the
+  industry feature, and live-style rounds added to training, each on
+  held-out training and Winter 2025. Results in `RESULTS.md`.
+- `scripts/make_entry.py` now builds the registry model by default and
+  reads a live round's auxiliary file. The earlier model is `--model simple`.
+- Built `entries/winter-2027/entry.json` (50,363 questions, 3,419 trials).
+  Checked against the question file: same ids, one valid letter each. Not
+  uploaded.
+- Summer 2026 scored once for this model: macro-F1 82.9 endpoint, 66.8
+  superiority, 49.4 three-way (equal to the majority answer there).
+- After the entry, two additions tried with `scripts/feature_additions.py`
+  and `history.py`: drug history, and training selected by reporting delay.
+  Neither helped; the entry is unchanged.
+- `extras.py`, `scripts/ingest_extras.py`, `scripts/download_extras.sh`:
+  genetic support by evidence source and through parent and child disease
+  terms. Tested on synthetic tables only; they need two downloads.
+- 85 tests pass in Claude's workspace (Python 3.13, pandas 3.0). The shell
+  on the Mac has no pytest. Please rerun `pytest` in the uv environment.
+
+- Late: `scripts/forest_check.py`, a random forest against the entry's
+  logistic regression. Run in Claude's workspace (scikit-learn there, not
+  in the shell on the Mac). Ahead everywhere, clearly nowhere. See
+  `RESULTS.md`. The entry is unchanged until Thomas decides.
+
+Learned
+- Answer frequencies differ so much between training and live rounds that
+  a threshold has to come from live rounds. For three-way questions that
+  threshold rests on 8 "treatment won" answers in three rounds.
+- The industry-sponsor feature is needed (clear loss without it on held-out
+  training) and decides most answers in the Winter 2027 entry.
+- Adding the three live-style rounds to training changes little either way.
+- Training trials that posted results quickly are not more often positive.
+  The reporting-bias explanation is not supported by registry dates.
+
+Not done, and why
+- Genetics by evidence source and parent and child disease matching: not
+  run on real data. The downloads and the parquet ingest have to run on
+  the Mac outside Claude's shell.
+- Direction of effect: not coded. Needs the `evidence` dataset; its columns
+  have to be looked at first.
+- The audit against archived releases: downloads not made. Commands are in
+  `PLAN.md`, "Next steps".
+- The language-model step: not started.
+
+Next
+- See "Next steps" in `PLAN.md`.
+
 ## 2026-11-23 (with Claude)
 
 Done

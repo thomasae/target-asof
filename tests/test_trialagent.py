@@ -81,3 +81,24 @@ def test_client_gives_up_on_a_bad_request_and_needs_a_key(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY")
     with pytest.raises(SystemExit):
         llm.anthropic("m")
+
+
+def test_similar_trials_block():
+    similar = [{"nct_id": "NCT00000009", "similarity": 0.41, "title": "Drug X2 in condition Y", "phase": ["phase 3"],
+                "industry_sponsor": True, "interventions": "DRUG X2", "results": [
+                    {"measure": "Change in score", "primary": True, "result": "treatment significantly better"}]}]
+    text = trialagent.prompt(trialagent.trial_summary(RECORD), QUESTIONS, RATES, similar)
+    assert "NCT00000009 (phase 3, industry; text similarity 0.41)" in text
+    assert "primary: Change in score -> treatment significantly better" in text
+    assert "None found." in trialagent.prompt(trialagent.trial_summary(RECORD), QUESTIONS, RATES)
+
+
+def test_checklist_is_read_and_cleaned():
+    text = trialagent.prompt(trialagent.trial_summary(RECORD), QUESTIONS, RATES)
+    assert all(item in text for item in trialagent.CHECKLIST)
+    reply = json.dumps({"checklist": {"knows_drug": "Yes", "approved_any": "maybe", "comparator": "placebo"},
+                        "answers": [{"q": 1, "p_a": 0.5}]})
+    parsed = trialagent.parse_reply(reply, 1)
+    assert parsed["checklist"]["knows_drug"] == "yes" and parsed["checklist"]["approved_any"] == "unknown"
+    assert parsed["checklist"]["comparator"] == "placebo" and parsed["checklist"]["mechanism_validated"] == "unknown"
+    assert set(trialagent.parse_reply('{"answers": [{"q": 1, "p_a": 0.5}]}', 1)["checklist"].values()) == {"unknown"}

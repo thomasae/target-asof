@@ -11,8 +11,8 @@
     # 3. Read entries/winter-2027-agent/replies.jsonl, then build an entry that uses the replies.
     python scripts/run_agent.py --build
 
-One call per trial covers all of its questions (target_asof.trialagent). No
-web search. Replies are appended to replies.jsonl as they arrive, so the run
+One call per trial covers all of its questions (target_asof.trialagent), with
+up to five similar past trials and their results in the prompt. No web search. Replies are appended to replies.jsonl as they arrive, so the run
 can be stopped and continued, and --limit can be raised later without
 repeating calls. --build moves the fitted model's score part of the way
 toward the language model's (capped) and applies the same thresholds as the
@@ -46,7 +46,12 @@ def load_round(args):
             "measure": measure.get("measure"), "time_frame": measure.get("timeFrame"),
             "arms": [a.get("label") for a in item.get("arms_info") or [] if isinstance(a, dict)],
             "options": item["question_options"]})
-    return aux, by_trial
+    similar = {}
+    if args.similar and Path(args.similar).exists():
+        similar = json.loads(Path(args.similar).read_text(encoding="utf-8"))
+    else:
+        print(f"note: no similar-trials file at {args.similar}; prompts will say 'None found'")
+    return aux, by_trial, similar
 
 
 def pick_trials(aux, by_trial, args) -> list[str]:
@@ -73,7 +78,8 @@ def read_replies(path: Path) -> list[dict]:
 
 
 def run(args) -> None:
-    aux, by_trial = load_round(args)
+    aux, by_trial, similar = load_round(args)
+    make = lambda n, part: trialagent.prompt(trialagent.trial_summary(aux[n]), part, RATES, similar.get(n))
     trials = pick_trials(aux, by_trial, args)
     folder = Path(args.out)
     folder.mkdir(parents=True, exist_ok=True)
@@ -81,7 +87,7 @@ def run(args) -> None:
     done = {(r["nct_id"], r["chunk"], r["run"]) for r in read_replies(path)}
     jobs = [(n, c, r, part) for n in trials for c, part in enumerate(chunks(by_trial[n])) for r in range(args.runs)
             if (n, c, r) not in done]
-    chars = sum(len(trialagent.prompt(trialagent.trial_summary(aux[n]), part, RATES)) for n, _, _, part in jobs)
+    chars = sum(len(make(n, part)) for n, _, _, part in jobs)
     print(f"{len(trials)} trials selected ({args.select}), {sum(len(by_trial[n]) for n in trials)} questions; "
           f"{len(jobs)} calls to make, {len(done)} already saved")
     print(f"prompt text: {chars:,} characters, roughly {chars // 4:,} input tokens; "
@@ -89,7 +95,7 @@ def run(args) -> None:
     if args.dry_run:
         if jobs:
             n, _, _, part = jobs[0]
-            print("\n--- first prompt ---\n" + trialagent.prompt(trialagent.trial_summary(aux[n]), part, RATES))
+            print("\n--- first prompt ---\n" + make(n, part))
         return
     if args.max_calls and len(jobs) > args.max_calls:
         print(f"stopping after --max-calls {args.max_calls}")
@@ -98,7 +104,7 @@ def run(args) -> None:
     used = collections.Counter()
     with open(path, "a", encoding="utf-8") as handle:
         for i, (n, c, r, part) in enumerate(jobs, 1):
-            text, usage = ask(trialagent.prompt(trialagent.trial_summary(aux[n]), part, RATES))
+            text, usage = ask(make(n, part))
             parsed = trialagent.parse_reply(text, len(part))
             handle.write(json.dumps({"nct_id": n, "chunk": c, "run": r, "model": args.model,
                                      "question_ids": [q["question_id"] for q in part],
@@ -163,6 +169,8 @@ def main() -> None:
     parser.add_argument("--predictions", default="entries/winter-2027-text/predictions.csv",
                         help="the entry to start from (needs question_id, category, score_a, choice_idx)")
     parser.add_argument("--manifest", default="entries/winter-2027-text/manifest.json", help="for its thresholds")
+    parser.add_argument("--similar", default="data/derived/similar_trials_winter27.json",
+                        help="similar past trials per trial (scripts/similar_trials.py)")
     parser.add_argument("--out", default="entries/winter-2027-agent")
     parser.add_argument("--model", default="claude-sonnet-5-5")
     parser.add_argument("--select", default="completed", choices=["completed", "all"],

@@ -1099,6 +1099,30 @@ Reading:
 - Not run with a language model in a loop, and nothing from the pilot went
   into the entry.
 
+## 2026-11-24 (night) Similar past trials
+
+`scripts/similar_trials.py` (needs scikit-learn; run in Claude's workspace).
+For each trial, the past trials whose title, conditions and interventions
+are closest by TF-IDF cosine. Idea taken from the retrieval prompts in CT
+Open's repository (`evaluations/`), which list similar earlier trials.
+
+As a plain feature of the fitted model (`--check`): the similarity-weighted
+share of a) answers among a trial's five most similar past trials.
+
+| Scored on | Feature alone, AUC endpoint / superiority / three-way | Entry + text | + similar-trials share | Change in mean AUC |
+|---|---|---|---|---|
+| Held-out training | 0.635 / 0.573 / 0.545 | 0.739 / 0.767 / 0.724 | 0.743 / 0.759 / 0.719 | -0.003 (-0.009 to +0.002) |
+| Winter 2025 | 0.489 / 0.626 / 0.711 | 0.777 / 0.700 / 0.740 | 0.722 / 0.705 / 0.733 | -0.017 (-0.054 to +0.012) |
+
+Reading: no gain. How similar trials came out adds nothing to the text
+features as a number. Not adopted for the fitted model.
+
+For the language-model step the similar trials are put in the prompt
+(`data/derived/similar_trials_winter27.json`, similarity of at least 0.25):
+89% of the 3,419 Winter 2027 trials have at least one, 3.6 on average;
+median top similarity 0.39; 23% have a match of 0.5 or more. Whether a
+language model gets more out of them than the fitted model does is untested.
+
 ## Not yet run
 
 - The audit against archived Open Targets releases.

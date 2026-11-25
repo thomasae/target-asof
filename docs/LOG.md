@@ -44,6 +44,14 @@ Done
   resumable run, `--build` for an entry). Tested with a fake model; 101
   tests pass in Claude's workspace. Thomas chose: Anthropic API, a pilot
   of 100 trials first, no search first.
+- Night: read CT Open's retrieval prompts (`evaluations/` in their
+  repository): trial record, drug mechanism, similar earlier trials.
+  `scripts/similar_trials.py` builds the similar-trials block for our
+  prompt. As a plain feature it does not help (see `RESULTS.md`).
+- The prompt now also asks for a fixed checklist of seven facts per trial
+  (`trialagent.CHECKLIST`), saved with every reply, so each item can be
+  tested as a feature once Winter 2027 results exist. 103 tests pass in
+  Claude's workspace. The pilot has not been run: it needs Thomas's API key.
 
 Learned
 - Text was the missing piece, not the model class: it carries disease area

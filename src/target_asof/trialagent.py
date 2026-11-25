@@ -1,6 +1,8 @@
 """The language-model step for a live round: one call per trial, all of its questions at once.
 
-The model is shown the trial as registered and the trial's questions, and
+The model is shown the trial as registered, the trial's questions, and up to
+five similar past trials with their published results (the idea behind the
+retrieval prompts in CT Open's own repository), and
 gives for each question its chance that option a) is right, plus the facts
 it relied on. It is not shown our fitted model's score, so the two views are
 independent; `combine` then moves the fitted score part of the way toward
@@ -20,6 +22,12 @@ from __future__ import annotations
 import json
 import math
 
+# A fixed checklist the model fills in for every trial. The items are facts about the drug and the
+# design, not forecasts, so each can later be tested as a feature of the fitted model on trials that
+# read out after the language model was trained (the first such data: this round's own results).
+CHECKLIST = ["knows_drug", "approved_any", "prior_efficacy_same_condition", "mechanism_validated",
+             "new_form_of_known_drug", "objective_primary", "comparator"]
+COMPARATORS = ("placebo", "active", "dose", "none", "unknown")
 MAX_QUESTIONS = 25      # per call; a trial with more questions is split
 KIND = {"Endpoint": "endpoint", "Superiority": "superiority", "ComparativeEffect": "three-way"}
 
@@ -70,6 +78,11 @@ For orientation, in recent rounds a) was right for about {rate_endpoint:.0%} of 
 
 {questions}
 
+Similar past trials and their published results. They were found by matching words in the title,
+conditions and interventions, so some differ in drug, dose, population or endpoint. Weigh each by how
+close it really is to this trial; ignore the ones that are not close.
+{similar}
+
 How to think
 - What is known about this drug or intervention and this mechanism in this condition: earlier-phase
   results, approved uses, results of close relatives.
@@ -79,8 +92,20 @@ How to think
 - If you know nothing specific about the drug, stay near the orientation rates and say so.
 - Do not claim to know this trial's results. If you believe you have seen them, say so in "knows_result".
 
+Before the probabilities, fill in this checklist about the trial. Use only "yes", "no" or "unknown",
+except where other values are listed. Answer from what was known before the trial reported.
+- knows_drug: you recognise the main experimental drug or intervention and know what it is.
+- approved_any: it was already approved for some use before this trial.
+- prior_efficacy_same_condition: an earlier trial of it showed efficacy in this condition.
+- mechanism_validated: another drug with the same mechanism is approved or succeeded in phase 3 for this condition.
+- new_form_of_known_drug: this is a generic, biosimilar, new formulation, new dose form or bioequivalence study of a drug known to work.
+- objective_primary: the primary outcome is a laboratory, pharmacokinetic or imaging measure, not a clinical event or a symptom score.
+- comparator: one of "placebo", "active", "dose", "none".
+
 Reply with one JSON object and nothing else:
-{{"answers": [{{"q": 1, "p_a": 0.0}}, ...], "evidence": ["specific fact you relied on, one per item"],
+{{"checklist": {{"knows_drug": "...", "approved_any": "...", "prior_efficacy_same_condition": "...",
+   "mechanism_validated": "...", "new_form_of_known_drug": "...", "objective_primary": "...", "comparator": "..."}},
+  "answers": [{{"q": 1, "p_a": 0.0}}, ...], "evidence": ["specific fact you relied on, one per item"],
   "knows_result": false, "view": "two sentences on why"}}
 """
 
@@ -96,16 +121,34 @@ def question_lines(questions: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def prompt(summary: dict, questions: list[dict], rates: dict[str, float]) -> str:
+def similar_lines(similar: list[dict] | None) -> str:
+    """The similar-trials block. `similar` is one trial's list from scripts/similar_trials.py."""
+    if not similar:
+        return "None found."
+    lines = []
+    for i, t in enumerate(similar, 1):
+        kind = ", ".join(t.get("phase") or ["phase not given"]) + (", industry" if t.get("industry_sponsor") else ", not industry")
+        lines.append(f"{i}. {t['nct_id']} ({kind}; text similarity {t['similarity']}). {t['title']}\n"
+                     f"   Interventions: {t['interventions']}\n"
+                     + "\n".join(f"   - {'primary: ' if r.get('primary') else ''}{r['measure']} -> {r['result']}"
+                                 for r in t.get("results", [])))
+    return "\n".join(lines)
+
+
+def prompt(summary: dict, questions: list[dict], rates: dict[str, float], similar: list[dict] | None = None) -> str:
     if not 1 <= len(questions) <= MAX_QUESTIONS:
         raise ValueError(f"Between 1 and {MAX_QUESTIONS} questions per call, got {len(questions)}")
     return PROMPT.format(trial=json.dumps(summary, indent=1, ensure_ascii=False), questions=question_lines(questions),
+                         similar=similar_lines(similar),
                          rate_endpoint=rates["Endpoint"], rate_superiority=rates["Superiority"],
                          rate_three_way=rates["ComparativeEffect"])
 
 
 def parse_reply(text: str, n_questions: int) -> dict | None:
-    """The reply as {p_a: [one per question], evidence, knows_result, view}, or None if it cannot be used."""
+    """The reply as {checklist, p_a: [one per question], evidence, knows_result, view}, or None if unusable.
+
+    A missing or odd checklist value becomes "unknown"; only the probabilities can make a reply unusable.
+    """
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end <= start:
         return None
@@ -117,7 +160,13 @@ def parse_reply(text: str, n_questions: int) -> dict | None:
     if set(got) != set(range(1, n_questions + 1)) or any(not 0 <= p <= 1 or math.isnan(p) for p in got.values()):
         return None
     evidence = reply.get("evidence") or []
-    return {"p_a": [got[i] for i in range(1, n_questions + 1)],
+    raw = reply.get("checklist") if isinstance(reply.get("checklist"), dict) else {}
+    checklist = {}
+    for item in CHECKLIST:
+        value = str(raw.get(item, "unknown")).strip().lower()
+        allowed = COMPARATORS if item == "comparator" else ("yes", "no", "unknown")
+        checklist[item] = value if value in allowed else "unknown"
+    return {"checklist": checklist, "p_a": [got[i] for i in range(1, n_questions + 1)],
             "evidence": [str(e) for e in evidence] if isinstance(evidence, list) else [str(evidence)],
             "knows_result": bool(reply.get("knows_result", False)), "view": str(reply.get("view", ""))}
 

@@ -157,6 +157,10 @@ For Thomas, in a normal terminal, from the project root:
    `entries/winter-2027-agent/replies.jsonl`, then `--build`. About 120
    calls and 290,000 input tokens for 100 trials. It cannot be validated on
    past rounds, so the combination is capped (see `trialagent.py`).
+3c. After Winter 2027 reads out: test each checklist item from the pilot's
+   replies as a feature of the fitted model, on those results. They are
+   the first results no current language model was trained on, so this is
+   the first honest test of the language-model step.
 4. For the audit (M2, M3): `sh scripts/download_extras.sh audit`, then for
    each of 21.11, 23.12 and 24.09:
    `.venv/bin/target-asof ingest-release data/<release>/association_by_datatype_direct --release <release> --datatype genetic_association`

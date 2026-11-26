@@ -170,6 +170,24 @@ Still open after that: direction of effect, the language-model step (M5),
 and the questions in the entry's caveats (how much the industry-sponsor
 feature should be trusted in a round that is 44% industry).
 
+## Planned comparison: do the genetics features help? (written 2026-11-26, before the deadline)
+
+Fixed now, so that it is not chosen after seeing results.
+
+- Compared: `entries/winter-2027-text/entry.json` against
+  `entries/winter-2027-text-no-genetics/entry.json` (hashes in
+  `RESULTS.md`), on the trials CT Open scores for Winter 2027, whichever
+  entry is uploaded.
+- Measure: mean of macro-F1 and of balanced accuracy over the three
+  question types, leaderboard scoring; difference with a trial-level
+  bootstrap interval (`entry_checks.bootstrap`).
+- Also reported: answers that differ between the two, right in one and
+  wrong in the other, counted per trial.
+- Not a claim: the score on trials with genetic support alone. They
+  succeed more often, so they are easier to answer whatever the model.
+- Expectation: too few scored trials with differing answers to settle it
+  in one round. Report it either way and pool over later rounds.
+
 ## CT Open, what is known so far
 
 Update 2026-11-23: ct-open.net is live. Winter 2027 is open until 1 December

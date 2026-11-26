@@ -124,7 +124,10 @@ def main() -> None:
             print("   mean AUC change:", ec.bootstrap(ev, scores["entry + text"], scores["+ similar trials' share of a)"], ec.mean_auc))
         return
 
-    past = pd.concat([train, winter, summer25, t["summer26"]], ignore_index=True)
+    known = ["train", "winter25", "summer25", "summer26"]
+    if args.round == "summer26":     # the check of scripts/agent_check.py: only rounds that read out earlier
+        known = ["train", "winter25", "summer25"]
+    past = pd.concat([t[k] for k in known if k != args.round], ignore_index=True)
     new = t[args.round]
     assert not set(past["nct_id"]) & set(new["nct_id"])
     near = neighbours(past, new, args.k, args.floor)

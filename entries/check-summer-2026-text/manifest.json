@@ -1,0 +1,16 @@
+{
+  "round": "summer26",
+  "fit": {
+    "rounds": [
+      "train",
+      "winter25",
+      "summer25"
+    ]
+  },
+  "thresholds": {
+    "ComparativeEffect": 0.5,
+    "Endpoint": 0.5586068318821166,
+    "Superiority": 0.4839968774395004
+  },
+  "note": "Check only, not an entry. Fitted without Summer 2026."
+}

@@ -1123,6 +1123,82 @@ For the language-model step the similar trials are put in the prompt
 median top similarity 0.39; 23% have a match of 0.5 or more. Whether a
 language model gets more out of them than the fitted model does is untested.
 
+## 2026-11-26 Which trials get scored
+
+Registry records (downloaded November 2026) of the 669 trials scored in
+Winter 2025, Summer 2025 and Summer 2026, against the 3,419 trials of the
+Winter 2027 question file. One-off analysis, not kept as a script.
+
+Months from primary completion to the round's deadline, scored trials:
+
+| Round | Trials | Completion after the deadline | 0 to 12 months before | 12 to 24 before | Over 24 before |
+|---|---|---|---|---|---|
+| Winter 2025 | 314 | 171 | 143 | 0 | 0 |
+| Summer 2025 | 240 | 107 | 112 | 21 | 0 |
+| Summer 2026 (live) | 115 | 35 | 60 | 20 | 0 |
+| Winter 2027 file, all trials | 3,419 | 727 | 1,566 | 972 | 154 |
+
+Share among scored trials (three rounds) against share in the Winter 2027 file:
+
+| Phase, sponsor | Scored | Winter 2027 file | Ratio |
+|---|---|---|---|
+| Phase 3, industry | 41% | 18% | 2.23 |
+| Phase 2, industry | 18% | 15% | 1.21 |
+| Phase 3, other | 21% | 24% | 0.87 |
+| Phase 2, other | 15% | 26% | 0.57 |
+| Phase 1, other | 3% | 6% | 0.51 |
+| Phase 1, industry | 2% | 11% | 0.23 |
+
+Reading:
+- A third to a half of scored trials had a primary completion date after
+  the deadline. Registry status is a poor guide to what reads out; the
+  question file is already limited to trials completing from two years
+  before to six months after the deadline.
+- No scored trial completed more than 24 months before its deadline.
+- Industry phase 3 trials are scored more than twice as often as their
+  share of the file, phase 1 trials far less.
+- Caution: the question files of past rounds are not available, so the
+  ratios assume those files looked like Winter 2027's. The dates are the
+  registry's current ones and may have been revised after the round.
+
+Used as `trialagent.readout_weight` for `run_agent.py --select likely`: the
+592 industry phase 3 trials carry about 41% of the expected scored trials,
+the first 1,000 about 55%, the first 1,500 about 69%.
+
+## 2026-11-26 Twin entry without the genetics features
+
+`python scripts/text_entry.py --name winter-2027-text-no-genetics --without-genetics`,
+on the Mac. The text entry's model with `g_support`, `g_support_phase3` and
+`g_not_linked` left out (32 features); same fitting data, same thresholds.
+For comparison after the round reads out (see `PLAN.md`). Not for upload.
+
+Answers that differ from `entries/winter-2027-text/entry.json`: 970 of
+50,363 (endpoint 552, superiority 346, three-way 72), in 324 trials.
+
+| Trials' genetic support | Questions | Trials | Answers that differ |
+|---|---|---|---|
+| Support at start | 4,143 | 259 | 355 |
+| Linked, no support | 15,516 | 1,189 | 128 |
+| Not linked | 30,704 | 1,971 | 487 |
+
+SHA-256 of the entry files as they stand today:
+
+| File | SHA-256 |
+|---|---|
+| `entries/winter-2027-text/entry.json` | `f2b6954c9c4352ab7f03441317a2ff77aa4e4cb719171bf578b5477eb26dda9a` |
+| `entries/winter-2027-text-no-genetics/entry.json` | `2b18f2dcd292ebe32f54ec30d6a932b2de8e4f4fa8b5cc7e1fb0dd35d81ff5b3` |
+| `entries/winter-2027-agent/entry.json` (100 pilot trials) | `4d1b2836845487a4f40325d046e9186d693e85d050f103dbe1574dbd6ce78ca8` |
+
+Reading:
+- The genetics features decide under 2% of answers. If about 3% of trials
+  are scored, as in Summer 2026, roughly ten of the 324 trials will be
+  among them. The comparison will very likely be inconclusive in one round.
+- The text entry was built in Claude's workspace on 2026-11-24. Rebuilt on
+  the Mac today it differs in 7 answers (all three-way), so the two
+  environments are not bit-identical. The twin differs from the rebuilt
+  one in 969 answers; the difference between environments does not matter
+  for the comparison.
+
 ## Not yet run
 
 - The audit against archived Open Targets releases.

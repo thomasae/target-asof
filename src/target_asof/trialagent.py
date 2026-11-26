@@ -62,6 +62,31 @@ def trial_summary(record: dict) -> dict:
     }
 
 
+# How much more often a trial of each kind is among the scored trials of a round than its share of the
+# Winter 2027 question file would give. Key: (phase group, industry-sponsored). From the 669 trials
+# scored in Winter 2025, Summer 2025 and Summer 2026 against the 3,419 trials of the Winter 2027 file
+# (2026-11-26, see RESULTS.md). The question files of past rounds are not available, so this assumes
+# they looked like this one.
+READOUT_WEIGHT = {("3", True): 2.23, ("2", True): 1.21, ("3", False): 0.87, ("2", False): 0.57,
+                  ("1", False): 0.51, ("1", True): 0.23}
+READOUT_OLD_MONTHS = 24     # no scored trial in any of the three rounds completed earlier than this before the deadline
+
+
+def readout_weight(record: dict, deadline: str) -> float:
+    """A rough rank of how likely a trial is to be scored in a round with this deadline (YYYY-MM-DD). Not a chance."""
+    p = record.get("protocolSection", {}) or {}
+    phases = (p.get("designModule", {}) or {}).get("phases") or []
+    group = "3" if "PHASE3" in phases else "2" if "PHASE2" in phases else "1"
+    sponsor = (p.get("sponsorCollaboratorsModule", {}) or {}).get("leadSponsor", {}) or {}
+    weight = READOUT_WEIGHT[(group, sponsor.get("class") == "INDUSTRY")]
+    done = ((p.get("statusModule", {}) or {}).get("primaryCompletionDateStruct") or {}).get("date")
+    if done:
+        year, month = int(done[:4]), int(done[5:7])
+        if (int(deadline[:4]) - year) * 12 + int(deadline[5:7]) - month > READOUT_OLD_MONTHS:
+            weight *= 0.05
+    return weight
+
+
 PROMPT = """You are forecasting the results of a clinical trial that has not reported yet.
 
 The trial, as registered:

@@ -62,6 +62,8 @@ def pick_trials(aux, by_trial, args) -> list[str]:
             return status.get("overallStatus") == "COMPLETED" or (status.get("primaryCompletionDateStruct") or {}).get("type") == "ACTUAL"
         ids = [n for n in ids if done(n)]
     random.Random(args.seed).shuffle(ids)       # the same order every time, so a larger --limit extends a smaller one
+    if args.select == "likely":                 # stable sort: the shuffle breaks ties
+        ids.sort(key=lambda n: -trialagent.readout_weight(aux[n], args.deadline))
     return ids[:args.limit] if args.limit else ids
 
 
@@ -79,7 +81,8 @@ def read_replies(path: Path) -> list[dict]:
 
 def run(args) -> None:
     aux, by_trial, similar = load_round(args)
-    make = lambda n, part: trialagent.prompt(trialagent.trial_summary(aux[n]), part, RATES, similar.get(n))
+    rates = json.loads(Path(args.rates).read_text()) if args.rates else RATES
+    make = lambda n, part: trialagent.prompt(trialagent.trial_summary(aux[n]), part, rates, similar.get(n))
     trials = pick_trials(aux, by_trial, args)
     folder = Path(args.out)
     folder.mkdir(parents=True, exist_ok=True)
@@ -90,6 +93,11 @@ def run(args) -> None:
     chars = sum(len(make(n, part)) for n, _, _, part in jobs)
     print(f"{len(trials)} trials selected ({args.select}), {sum(len(by_trial[n]) for n in trials)} questions; "
           f"{len(jobs)} calls to make, {len(done)} already saved")
+    if args.select == "likely":
+        total = sum(trialagent.readout_weight(aux[n], args.deadline) for n in by_trial)
+        share = sum(trialagent.readout_weight(aux[n], args.deadline) for n in trials) / total
+        print(f"these {len(trials)} of {len(by_trial)} trials carry about {100 * share:.0f}% of the expected scored trials "
+              f"(rough: from the kinds of trial scored in past rounds)")
     print(f"prompt text: {chars:,} characters, roughly {chars // 4:,} input tokens; "
           f"replies up to {args.max_tokens} tokens each, typically a few hundred")
     if args.dry_run:
@@ -178,8 +186,10 @@ def main() -> None:
                         help="similar past trials per trial (scripts/similar_trials.py)")
     parser.add_argument("--out", default="entries/winter-2027-agent")
     parser.add_argument("--model", default="claude-sonnet-5-5")
-    parser.add_argument("--select", default="completed", choices=["completed", "all"],
-                        help="completed: trials whose primary completion has passed, the ones most likely to read out")
+    parser.add_argument("--select", default="completed", choices=["completed", "likely", "all"],
+                        help="completed: trials whose primary completion has passed. likely: all trials, those of the "
+                             "kind scored most often in past rounds first (trialagent.readout_weight), so --limit is a budget")
+    parser.add_argument("--deadline", default="2026-12-01", help="the round's deadline, for --select likely")
     parser.add_argument("--limit", type=int, default=100, help="number of trials (0 = all selected)")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--runs", type=int, default=1, help="calls per trial; several runs are averaged")
@@ -189,7 +199,17 @@ def main() -> None:
     parser.add_argument("--build", action="store_true")
     parser.add_argument("--weight", type=float, default=0.5, help="how far to move toward the language model (0 to 1)")
     parser.add_argument("--max-shift", type=float, default=1.0, help="largest move, in log-odds")
+    parser.add_argument("--rates", help="JSON file of base rates for the prompt (default: the three past live rounds)")
+    parser.add_argument("--check-round", action="store_true",
+                        help="Summer 2026 instead of Winter 2027, all trials: see scripts/agent_check.py")
     args = parser.parse_args()
+    if args.check_round:
+        check = "data/derived/check_summer26"
+        args.questions, args.auxiliary, args.rates = f"{check}/questions.json", f"{check}/auxiliary.json", f"{check}/rates.json"
+        args.predictions = "entries/check-summer-2026-text/predictions.csv"
+        args.manifest = "entries/check-summer-2026-text/manifest.json"
+        args.similar = "data/derived/similar_trials_summer26.json"
+        args.out, args.select, args.limit = "entries/check-summer-2026-agent", "all", 0
     build(args) if args.build else run(args)
 
 

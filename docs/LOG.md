@@ -30,6 +30,19 @@ Learned
 - The change to 16% of the pilot trials' answers cannot be validated
   before the round reads out. Which entry to submit is a judgment call.
 
+Later the same day
+- Read ct-open.net's instructions: an entry is the answers file only (JSON,
+  up to 5 MB, latest upload counts). No code or method is asked for.
+- Looked at which trials were scored in three past rounds (`RESULTS.md`).
+  New `trialagent.readout_weight` and `run_agent.py --select likely`: all
+  trials, the kinds scored most often first, so `--limit` is a budget.
+  107 tests pass on the Mac. Not run with a model.
+- The Summer 2026 check (`scripts/agent_check.py`) is prepared, not run.
+- `text_entry.py --without-genetics` and the twin entry
+  `entries/winter-2027-text-no-genetics/` (970 answers differ from the
+  text entry). Planned comparison written into `PLAN.md`, hashes in
+  `RESULTS.md`. Not for upload.
+
 Next
 - Thomas decides which entry to upload before 1 December: the text entry
   (validated on past rounds) or the agent entry (untested, capped).

@@ -109,3 +109,16 @@ def test_parse_reply_repairs_slips_in_the_free_text_tail():
     assert trialagent.parse_reply(head + '.", }', 1)["p_a"] == [0.3]        # comma before the brace
     assert trialagent.parse_reply(head + '.}', 1)["view"] == "small trial."   # closing quote missing
     assert trialagent.parse_reply('{"answers": [{"q": 1, "p_a": 1.3}], }', 1) is None  # still strict on p_a
+
+
+def test_readout_weight_ranks_industry_phase_3_first_and_long_finished_trials_last():
+    def record(phase, sponsor, done):
+        return {"protocolSection": {"designModule": {"phases": [phase]},
+                                    "sponsorCollaboratorsModule": {"leadSponsor": {"class": sponsor}},
+                                    "statusModule": {"primaryCompletionDateStruct": {"date": done}}}}
+    w = lambda *a: trialagent.readout_weight(record(*a), "2026-12-01")
+    assert w("PHASE3", "INDUSTRY", "2026-06") > w("PHASE2", "INDUSTRY", "2026-06") > w("PHASE3", "OTHER", "2026-06")
+    assert w("PHASE3", "OTHER", "2026-06") > w("PHASE1", "INDUSTRY", "2026-06")
+    assert w("PHASE3", "INDUSTRY", "2024-12-15") == w("PHASE3", "INDUSTRY", "2027-03")      # 24 months: still in
+    assert w("PHASE3", "INDUSTRY", "2024-11") < w("PHASE1", "INDUSTRY", "2026-06")          # 25 months: last
+    assert trialagent.readout_weight({}, "2026-12-01") > 0                                  # an empty record does not fail

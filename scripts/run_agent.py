@@ -120,7 +120,12 @@ def run(args) -> None:
 
 def build(args) -> None:
     folder = Path(args.out)
-    replies = [r for r in read_replies(folder / "replies.jsonl") if r.get("parsed")]
+    replies = []
+    for r in read_replies(folder / "replies.jsonl"):
+        if not r.get("parsed"):                      # parse again: the parser may have improved since the run
+            r["parsed"] = trialagent.parse_reply(r.get("reply") or "", len(r["question_ids"]))
+        if r["parsed"]:
+            replies.append(r)
     if not replies:
         raise SystemExit(f"No usable replies in {folder / 'replies.jsonl'}. Run without --build first.")
     llm_scores = collections.defaultdict(list)

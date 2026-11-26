@@ -102,3 +102,10 @@ def test_checklist_is_read_and_cleaned():
     assert parsed["checklist"]["knows_drug"] == "yes" and parsed["checklist"]["approved_any"] == "unknown"
     assert parsed["checklist"]["comparator"] == "placebo" and parsed["checklist"]["mechanism_validated"] == "unknown"
     assert set(trialagent.parse_reply('{"answers": [{"q": 1, "p_a": 0.5}]}', 1)["checklist"].values()) == {"unknown"}
+
+
+def test_parse_reply_repairs_slips_in_the_free_text_tail():
+    head = '{"answers": [{"q": 1, "p_a": 0.3}], "knows_result": false, "view": "small trial'
+    assert trialagent.parse_reply(head + '.", }', 1)["p_a"] == [0.3]        # comma before the brace
+    assert trialagent.parse_reply(head + '.}', 1)["view"] == "small trial."   # closing quote missing
+    assert trialagent.parse_reply('{"answers": [{"q": 1, "p_a": 1.3}], }', 1) is None  # still strict on p_a

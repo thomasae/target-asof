@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 
 # A fixed checklist the model fills in for every trial. The items are facts about the drug and the
 # design, not forecasts, so each can later be tested as a feature of the fitted model on trials that
@@ -144,6 +145,23 @@ def prompt(summary: dict, questions: list[dict], rates: dict[str, float], simila
                          rate_three_way=rates["ComparativeEffect"])
 
 
+def _loads_lenient(text: str):
+    """json.loads, then two repairs for slips seen in real replies (pilot, 2026-11-26), both in the
+    free-text tail: a comma before the closing brace, and the last string left without its closing quote.
+    The probabilities are still checked strictly afterwards."""
+    try:
+        return json.loads(text)
+    except ValueError as error:
+        first = error
+    fixed = re.sub(r",\s*([}\]])", r"\1", text)
+    for candidate in (fixed, fixed[:-1].rstrip() + '"}'):
+        try:
+            return json.loads(candidate)
+        except ValueError:
+            pass
+    raise first
+
+
 def parse_reply(text: str, n_questions: int) -> dict | None:
     """The reply as {checklist, p_a: [one per question], evidence, knows_result, view}, or None if unusable.
 
@@ -153,7 +171,7 @@ def parse_reply(text: str, n_questions: int) -> dict | None:
     if start < 0 or end <= start:
         return None
     try:
-        reply = json.loads(text[start:end + 1])
+        reply = _loads_lenient(text[start:end + 1])
         got = {int(a["q"]): float(a["p_a"]) for a in reply["answers"]}
     except (ValueError, KeyError, TypeError):
         return None

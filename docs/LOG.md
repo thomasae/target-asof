@@ -2,6 +2,39 @@
 
 Newest first. One entry per session: what was done, what was learned, what is next.
 
+## 2026-11-26 (with Claude)
+
+Done
+- Language-model pilot run by Thomas on the Mac: 100 Winter 2027 trials,
+  `claude-sonnet-5-5`, no search, 120 calls (long trials split in chunks),
+  1,469 questions. 636,982 input and 81,541 output tokens, about twice the
+  input estimate in `PLAN.md` (the similar-trials block was added after it).
+- 5 of 120 replies had small JSON slips in the free-text `view` field (a
+  comma before the closing brace, or a missing closing quote). The answers
+  were intact. `trialagent.parse_reply` now repairs these two slips only;
+  the probabilities are still checked strictly. `run_agent.py --build`
+  parses saved replies again if they were unusable at run time. All 120
+  replies are now usable. 104 tests pass on the Mac (scikit-learn now
+  installed in `.venv` with `uv pip`, so none are skipped).
+- No reply said it knows the trial's result.
+- Checklist across the 100 trials: drug known 79, approved for some use 49,
+  earlier efficacy in the same condition 36 (unknown 36), mechanism
+  validated 44, new form of a known drug 11, objective primary outcome 37;
+  comparator placebo 57, active 30, dose 8, none 5.
+- Built `entries/winter-2027-agent/` with `--build` (weight 0.5, max shift
+  1.0, text entry's thresholds). It changes 241 of the 1,469 answers for
+  the pilot trials (Endpoint 158, Superiority 56, three-way 27); the other
+  answers are the text entry's. Not uploaded.
+
+Learned
+- The change to 16% of the pilot trials' answers cannot be validated
+  before the round reads out. Which entry to submit is a judgment call.
+
+Next
+- Thomas decides which entry to upload before 1 December: the text entry
+  (validated on past rounds) or the agent entry (untested, capped).
+- After Winter 2027 reads out: item 3c in `PLAN.md`.
+
 ## 2026-11-24 (with Claude)
 
 Done

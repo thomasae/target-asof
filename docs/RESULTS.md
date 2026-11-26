@@ -1199,6 +1199,51 @@ Reading:
   one in 969 answers; the difference between environments does not matter
   for the comparison.
 
+## 2026-11-26 Language-model step on Summer 2026 (the one-sided check)
+
+`scripts/agent_check.py` (steps in its header). Run by Thomas on the Mac:
+`claude-sonnet-5-5`, no search, 115 trials, 115 calls, 343 questions,
+425,224 input and 60,266 output tokens, no unusable reply, no reply saying
+it knows the result. Text model fitted without Summer 2026; prompt base
+rates from Winter 2025 and Summer 2025 only; combination as in the entry
+(weight 0.5, largest move 1.0 in log-odds).
+
+Macro-F1 / balanced accuracy x 100, leaderboard scoring:
+
+| Question type | Questions | Text entry | Agent entry |
+|---|---|---|---|
+| Endpoint | 56 | 86.3 / 88.1 | 81.3 / 86.9 |
+| Superiority | 247 | 69.2 / 69.4 | 75.7 / 75.9 |
+| Three-way | 40 | 39.4 / 33.3 | 48.1 / 47.4 |
+
+Ranking (AUC for "a) is right"):
+
+| Question type | Text model | Language model alone | Combined |
+|---|---|---|---|
+| Endpoint | 0.908 | 0.917 | 0.937 |
+| Superiority | 0.765 | 0.881 | 0.855 |
+
+Answers changed: 58 (superiority 40, three-way 11, endpoint 7). Right
+before 17, right after 41. By trial: 34 trials with a changed answer, 28
+better, 6 worse (one of them by 9 questions, NCT06151197).
+
+Reading:
+- The check is passed: the language-model step does not score below the
+  text entry. That is all this check can show.
+- Superiority improves clearly in ranking and in answers. Endpoint ranks
+  better but answers a) less often (62% against 71%; truth 75%) and loses
+  5 points of macro-F1 on 56 questions: the threshold no longer fits the
+  combined score there.
+- Three-way: one difference among 40. The gain is the agent answering
+  "difference" twice where the text entry did 13 times. Not evidence.
+- Endpoint and superiority together (mean of macro-F1 and balanced
+  accuracy): 0.783 to 0.799, change +0.017, trial-level bootstrap -0.050
+  to +0.122. Not clear of zero.
+- A superiority AUC of 0.88 from the language model alone is above
+  anything on the Winter 2025 leaderboard. Summer 2026 results came out
+  from June 2026. If the model's training data reaches that far, part of
+  this is memory. The model's cutoff date has not been checked.
+
 ## Not yet run
 
 - The audit against archived Open Targets releases.

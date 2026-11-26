@@ -1,0 +1,30 @@
+{
+  "base_entry": "entries/check-summer-2026-text/predictions.csv",
+  "thresholds": {
+    "ComparativeEffect": 0.5,
+    "Endpoint": 0.5586068318821166,
+    "Superiority": 0.4839968774395004
+  },
+  "weight": 0.5,
+  "max_shift": 1.0,
+  "trials_with_replies": 115,
+  "questions_with_replies": {
+    "Superiority": 247,
+    "ComparativeEffect": 40,
+    "Endpoint": 56
+  },
+  "answers_changed_from_base": {
+    "Superiority": 40,
+    "ComparativeEffect": 11,
+    "Endpoint": 7
+  },
+  "trials_where_the_model_said_it_knows_the_result": [],
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "tokens": {
+    "input_tokens": 425224,
+    "output_tokens": 60266
+  },
+  "n_answers": 343
+}

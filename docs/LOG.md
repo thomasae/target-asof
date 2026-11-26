@@ -43,6 +43,11 @@ Later the same day
   text entry). Planned comparison written into `PLAN.md`, hashes in
   `RESULTS.md`. Not for upload.
 
+- Evening: committed and pushed (branch `agent-likely-readout`). Thomas ran
+  the Summer 2026 check, 115 calls. The language-model step is not worse
+  than the text entry there: better on superiority, slightly worse on
+  endpoint answers, not clear of zero overall. See `RESULTS.md`.
+
 Next
 - Thomas decides which entry to upload before 1 December: the text entry
   (validated on past rounds) or the agent entry (untested, capped).

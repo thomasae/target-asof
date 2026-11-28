@@ -67,6 +67,17 @@ def pick_trials(aux, by_trial, args) -> list[str]:
     return ids[:args.limit] if args.limit else ids
 
 
+def kind_rates(tables: str, rounds: list[str]) -> dict:
+    """Share of a) per kind of trial (trialagent.trial_kind) and question type, in past rounds with answers."""
+    import pandas as pd
+    t = pd.read_csv(tables, usecols=["round", "category", "answer_idx", "r_industry", "r_phase3"])
+    t = t[t["round"].isin(rounds)]
+    kind = t["r_industry"].map({1: "industry-sponsored", 0: "not industry-sponsored"}) \
+        + t["r_phase3"].map({1: ", phase 3", 0: ", earlier than phase 3"})
+    share = (t["answer_idx"] == 0).groupby([kind, t["category"]]).mean()
+    return {k: {cat: round(float(v), 2) for cat, v in share[k].items()} for k in share.index.levels[0]}
+
+
 def chunks(questions):
     n = trialagent.MAX_QUESTIONS
     return [questions[i:i + n] for i in range(0, len(questions), n)]
@@ -82,7 +93,12 @@ def read_replies(path: Path) -> list[dict]:
 def run(args) -> None:
     aux, by_trial, similar = load_round(args)
     rates = json.loads(Path(args.rates).read_text()) if args.rates else RATES
-    make = lambda n, part: trialagent.prompt(trialagent.trial_summary(aux[n]), part, rates, similar.get(n))
+    by_kind = kind_rates(args.tables, args.kind_rounds) if args.kind_rates else {}
+    if by_kind:
+        print("answer rates shown per kind of trial:", json.dumps(by_kind, indent=1))
+    kind = lambda n: trialagent.trial_kind(aux[n])
+    make = lambda n, part: trialagent.prompt(trialagent.trial_summary(aux[n]), part, rates, similar.get(n),
+                                             kind(n) if by_kind else None, by_kind.get(kind(n)))
     trials = pick_trials(aux, by_trial, args)
     folder = Path(args.out)
     folder.mkdir(parents=True, exist_ok=True)
@@ -114,7 +130,7 @@ def run(args) -> None:
         for i, (n, c, r, part) in enumerate(jobs, 1):
             text, usage = ask(make(n, part))
             parsed = trialagent.parse_reply(text, len(part))
-            handle.write(json.dumps({"nct_id": n, "chunk": c, "run": r, "model": args.model,
+            handle.write(json.dumps({"nct_id": n, "chunk": c, "run": r, "model": args.model, "kind_rates": bool(by_kind),
                                      "question_ids": [q["question_id"] for q in part],
                                      "parsed": parsed, "reply": text, "usage": usage}) + "\n")
             handle.flush()
@@ -146,16 +162,25 @@ def build(args) -> None:
     thresholds = json.loads(Path(args.manifest).read_text())["thresholds"]
     rest = {"Endpoint": 1, "Superiority": 1, "ComparativeEffect": 2}
     rows, changed, moved = [], collections.Counter(), collections.Counter()
+    halted = set()
+    if args.registry_now:        # trials stopped since the question file was made: see scripts/registry_now.py
+        import registry_now
+        halted = registry_now.stopped(json.loads(Path(args.registry_now).read_text(encoding="utf-8")))
+    overruled = collections.Counter()
     with open(args.predictions, encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
             cat, base = row["category"], float(row["score_a"])
-            score = trialagent.combine(base, llm_scores.get(row["question_id"], []), args.weight, args.max_shift)
+            runs = [] if cat in args.text_only else llm_scores.get(row["question_id"], [])
+            score = trialagent.combine(base, runs, args.weight, args.max_shift)
             choice = 0 if score > thresholds[cat] else rest[cat]
-            moved[cat] += row["question_id"] in llm_scores
+            if row["nct_id"].upper() in halted and choice == 0:
+                choice = rest[cat]
+                overruled[cat] += 1
+            moved[cat] += bool(runs)
             changed[cat] += choice != int(row["choice_idx"])
             rows.append({"question_id": row["question_id"], "nct_id": row["nct_id"], "category": cat,
                          "score_model": round(base, 4), "score_combined": round(score, 4),
-                         "llm_runs": len(llm_scores.get(row["question_id"], [])), "choice_idx": choice})
+                         "llm_runs": len(runs), "choice_idx": choice})
     entry = {r["question_id"]: [ctopen.LETTERS[r["choice_idx"]]] for r in rows}
     (folder / "entry.json").write_text(json.dumps(entry))
     with open(folder / "predictions.csv", "w", newline="", encoding="utf-8") as handle:
@@ -166,6 +191,8 @@ def build(args) -> None:
     for r in read_replies(folder / "replies.jsonl"):
         tokens.update({k: r["usage"].get(k, 0) for k in ("input_tokens", "output_tokens")})
     manifest = {"base_entry": args.predictions, "thresholds": thresholds, "weight": args.weight, "max_shift": args.max_shift,
+                "stopped_trials": len(halted), "answers_set_to_not_a_for_stopped_trials": dict(overruled),
+                "question_types_left_to_the_base_entry": args.text_only, "select": args.select, "limit": args.limit,
                 "trials_with_replies": len({r["nct_id"] for r in replies}), "questions_with_replies": dict(moved),
                 "answers_changed_from_base": dict(changed), "trials_where_the_model_said_it_knows_the_result": sorted(flagged),
                 "models": sorted({r["model"] for r in replies}), "tokens": dict(tokens), "n_answers": len(entry)}
@@ -199,7 +226,15 @@ def main() -> None:
     parser.add_argument("--build", action="store_true")
     parser.add_argument("--weight", type=float, default=0.5, help="how far to move toward the language model (0 to 1)")
     parser.add_argument("--max-shift", type=float, default=1.0, help="largest move, in log-odds")
+    parser.add_argument("--text-only", nargs="*", default=[], metavar="TYPE",
+                        help="with --build: question types that keep the base entry's answer, e.g. ComparativeEffect")
+    parser.add_argument("--registry-now", help="with --build: today's registry status (scripts/registry_now.py); "
+                        "questions of trials stopped since never get a)")
     parser.add_argument("--rates", help="JSON file of base rates for the prompt (default: the three past live rounds)")
+    parser.add_argument("--kind-rates", action="store_true",
+                        help="also show the model the answer rates of past trials of this trial's kind (sponsor and "
+                             "phase). Replies go to their own folder, <out>-kind")
+    parser.add_argument("--tables", default="data/derived/entry_tables.csv.gz", help="for --kind-rates")
     parser.add_argument("--check-round", action="store_true",
                         help="Summer 2026 instead of Winter 2027, all trials: see scripts/agent_check.py")
     args = parser.parse_args()
@@ -210,6 +245,9 @@ def main() -> None:
         args.manifest = "entries/check-summer-2026-text/manifest.json"
         args.similar = "data/derived/similar_trials_summer26.json"
         args.out, args.select, args.limit = "entries/check-summer-2026-agent", "all", 0
+    args.kind_rounds = ["winter25", "summer25"] + ([] if args.check_round else ["summer26"])
+    if args.kind_rates:
+        args.out += "-kind"
     build(args) if args.build else run(args)
 
 

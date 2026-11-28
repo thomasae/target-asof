@@ -122,3 +122,15 @@ def test_readout_weight_ranks_industry_phase_3_first_and_long_finished_trials_la
     assert w("PHASE3", "INDUSTRY", "2024-12-15") == w("PHASE3", "INDUSTRY", "2027-03")      # 24 months: still in
     assert w("PHASE3", "INDUSTRY", "2024-11") < w("PHASE1", "INDUSTRY", "2026-06")          # 25 months: last
     assert trialagent.readout_weight({}, "2026-12-01") > 0                                  # an empty record does not fail
+
+
+def test_prompt_states_the_rates_of_the_trials_kind_only_when_given():
+    summary = trialagent.trial_summary(RECORD)
+    assert trialagent.trial_kind(RECORD) == "industry-sponsored, phase 3"
+    assert trialagent.trial_kind({}) == "not industry-sponsored, earlier than phase 3"
+    plain = trialagent.prompt(summary, QUESTIONS, RATES)
+    assert "kind of trial" not in plain
+    text = trialagent.prompt(summary, QUESTIONS, RATES, None, trialagent.trial_kind(RECORD),
+                             {"Endpoint": 0.82, "Superiority": 0.81, "ComparativeEffect": 0.14})
+    assert "This trial is: industry-sponsored, phase 3" in text and "81% of superiority" in text
+    assert text.replace(text[text.index("These rates differ"):text.index("Q1 (")], "") == plain.replace("\n\nQ1 (", "\nQ1 (", 1)

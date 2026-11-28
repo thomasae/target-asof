@@ -7,24 +7,35 @@
   },
   "weight": 0.5,
   "max_shift": 1.0,
-  "trials_with_replies": 100,
+  "stopped_trials": 19,
+  "answers_set_to_not_a_for_stopped_trials": {
+    "Superiority": 6,
+    "Endpoint": 34,
+    "ComparativeEffect": 1
+  },
+  "question_types_left_to_the_base_entry": [
+    "ComparativeEffect"
+  ],
+  "select": "likely",
+  "limit": 600,
+  "trials_with_replies": 679,
   "questions_with_replies": {
-    "ComparativeEffect": 163,
-    "Endpoint": 896,
-    "Superiority": 410
+    "ComparativeEffect": 0,
+    "Endpoint": 3561,
+    "Superiority": 4928
   },
   "answers_changed_from_base": {
-    "ComparativeEffect": 27,
-    "Endpoint": 158,
-    "Superiority": 56
+    "ComparativeEffect": 1,
+    "Endpoint": 692,
+    "Superiority": 1284
   },
   "trials_where_the_model_said_it_knows_the_result": [],
   "models": [
     "claude-sonnet-5-5"
   ],
   "tokens": {
-    "input_tokens": 636982,
-    "output_tokens": 81541
+    "input_tokens": 4771659,
+    "output_tokens": 592869
   },
   "n_answers": 50363
 }

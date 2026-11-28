@@ -1244,6 +1244,137 @@ Reading:
   from June 2026. If the model's training data reaches that far, part of
   this is memory. The model's cutoff date has not been checked.
 
+## 2026-11-27 Agent entry for Winter 2027, and the Summer check by kind of trial
+
+### The run
+
+`run_agent.py --select likely --limit 600`, by Thomas on the Mac, then
+`--build --text-only ComparativeEffect` (new option: three-way questions
+keep the text entry's answer). With the pilot: 851 calls, 683 trials,
+4,771,659 input and 592,869 output tokens. 8 calls (7 trials, 113
+questions) unusable after parsing again; those keep the text answer. No
+reply says it knows the result.
+
+`entries/winter-2027-agent/entry.json`: 50,363 answers, same ids as the
+question file, one valid letter each. SHA-256
+`e01b3358cb195b8a86d747ee921109ce9931eef8e310ab1985ce56c91827287b`.
+Not uploaded. 1,940 answers differ from the text entry, in 590 trials
+that carry about 36% of the expected scored trials.
+
+| Question type | Covered questions | a) in text entry | a) in agent entry | a) to b) | b) to a) |
+|---|---|---|---|---|---|
+| Endpoint | 3,561 | 81% | 66% | 594 | 64 |
+| Superiority | 4,928 | 80% | 56% | 1,227 | 55 |
+
+On primary outcomes alone the move is smaller: endpoint 87% to 82%,
+superiority 86% to 72%.
+
+### Summer 2026 check, split by sponsor and phase
+
+Same data as the 2026-11-26 section; endpoint and superiority questions.
+Mean of macro-F1 and balanced accuracy x 100, trial-level bootstrap.
+The split was made after seeing the overall result.
+
+| Kind of trial | Trials | Questions | Text | Agent | Change | AUC text | AUC language model | Share a): truth | Mean language-model chance |
+|---|---|---|---|---|---|---|---|---|---|
+| Industry, phase 3 | 42 | 94 | 66.3 | 67.0 | +0.8 (-14.8 to +18.1) | 0.75 | 0.85 | 0.84 | 0.67 |
+| Industry, earlier | 20 | 97 | 72.2 | 75.9 | +3.7 (-5.6 to +17.1) | 0.77 | 0.82 | 0.46 | 0.42 |
+| Other, phase 3 | 21 | 39 | 48.7 | 66.6 | +17.9 (+6.7 to +28.2) | 0.57 | 0.84 | 0.51 | 0.47 |
+| Other, earlier | 25 | 73 | 53.7 | 75.2 | +21.5 (+9.0 to +34.2) | 0.71 | 0.94 | 0.34 | 0.30 |
+| All but industry phase 3 | 66 | 209 | 64.8 | 75.2 | +10.4 (+3.4 to +20.1) | 0.71 | 0.87 | 0.43 | 0.39 |
+
+Reading:
+- The language model ranks better for every kind of trial.
+- For industry phase 3 trials that does not turn into better answers: the
+  model is too cautious there (mean chance 0.67, truth 0.84), plain
+  accuracy falls (superiority 0.86 to 0.79) and the ranked metrics do not
+  move. These are the trials the Winter run covers.
+- The gain in the check came from the other kinds of trial, which the
+  Winter run has hardly covered (about 90 pilot trials).
+- So the entry as built is expected to score about like the text entry.
+  The check's gain would need the run extended to the other trials.
+- A split made after the fact, on one round, with possible memory of
+  results in the model. Weak evidence, but it is all there is.
+
+## 2026-11-27 Today's registry status of the Winter 2027 trials
+
+`python scripts/registry_now.py` (ClinicalTrials.gov, fetched 2026-11-27).
+Of the 3,419 trials, 773 records were updated since the question file was
+made. 169 trials moved to completed, 85 to "unknown", 19 were stopped
+(16 terminated, 2 suspended, 1 withdrawn), 37 have posted results.
+
+How stopped trials answered in past data (registry status as of November
+2026, so after their results):
+
+| Set | Question type | Stopped: a) right | Others: a) right |
+|---|---|---|---|
+| Live-style rounds | Superiority | 1 of 26 (14 trials) | 61% |
+| Live-style rounds | Endpoint | 0 of 8 (3 trials) | 79% |
+| Training | Superiority | 3 of 14 (6 trials) | 47% |
+| Training | Endpoint | 3 of 3 | 54% |
+
+Reading:
+- A stopped trial almost never shows a win in the live-style rounds.
+  About 2% of scored trials there were stopped ones.
+- Rule adopted for the build (`run_agent.py --build --registry-now`): a
+  stopped trial's questions never get a). For Winter 2027 this changes 41
+  answers in 19 trials. Small, but it costs nothing.
+- Caution: in past data some trials were stopped because of the result.
+  A trial stopped before the deadline is the same situation today.
+- The 37 trials with posted results should be left out of scoring by CT
+  Open. Nothing done with them.
+
+`entries/winter-2027-agent/entry.json` rebuilt with the rule: SHA-256
+`c35571424b309b0e125144c250ca0f5cc4f2a162989e4511c25d5bdc0d45d25d`
+(replaces the hash of this morning's build above). Not uploaded.
+
+## 2026-11-28 Summer 2026 check of the prompt with rates by kind of trial
+
+`run_agent.py --check-round --kind-rates`, run by Thomas on the Mac on
+27 November, then `--build` and `agent_check.py score --agent
+entries/check-summer-2026-agent-kind/predictions.csv`. 115 calls, 436,281
+input and 60,274 output tokens. One call (1 trial, 4 questions) unusable;
+those keep the text answer. Rates in the prompt come from Winter 2025 and
+Summer 2025 only. Same caveats as the first check: one round, the model
+may remember some results.
+
+Macro-F1 / balanced accuracy x 100, all 343 questions:
+
+| Question type | n | Text | Agent, first prompt | Agent, rates by kind |
+|---|---|---|---|---|
+| Endpoint | 56 | 86.3 / 88.1 | 81.3 / 86.9 | 81.3 / 86.9 |
+| Superiority | 247 | 69.2 / 69.4 | 75.7 / 75.9 | 79.4 / 79.4 |
+| ComparativeEffect | 40 | 39.4 / 33.3 | 48.1 / 47.4 | 48.1 / 47.4 |
+
+Answers changed from the text entry: 47 (first prompt 58); right before 7,
+right after 40 (first prompt 17 and 41).
+
+By kind of trial, endpoint and superiority questions pooled, mean of
+macro-F1 and balanced accuracy x 100, trial-level bootstrap (2,000 draws):
+
+| Kind of trial | Trials | Questions | Text | First prompt | Rates by kind | Against text | Against first prompt | Mean language-model chance, first / new | Share a): truth |
+|---|---|---|---|---|---|---|---|---|---|
+| Industry, phase 3 | 42 | 94 | 66.3 | 67.0 | 73.0 | +6.7 (-2.3 to +18.6) | +6.0 (-5.8 to +17.6) | 0.67 / 0.70 | 0.84 |
+| Industry, earlier | 20 | 97 | 72.2 | 75.9 | 75.9 | +3.7 (-4.3 to +16.1) | 0.0 (-2.5 to +3.3) | 0.42 / 0.43 | 0.46 |
+| Other, phase 3 | 21 | 39 | 48.7 | 66.6 | 66.7 | +18.0 (+6.7 to +28.8) | +0.1 (-7.0 to +7.2) | 0.47 / 0.43 | 0.51 |
+| Other, earlier | 25 | 73 | 53.7 | 75.2 | 75.2 | +21.5 (+9.3 to +34.0) | 0.0 (no answer differs) | 0.30 / 0.30 | 0.34 |
+| All | 108 | 303 | 73.0 | 77.5 | 80.3 | +7.3 (+2.9 to +12.9) | +2.8 (-1.0 to +8.4) | 0.47 / 0.48 | 0.56 |
+
+Reading:
+- The two prompts give different answers on 15 of the 303 questions, 11
+  of them in industry phase 3 trials. There the new prompt is right on 10
+  of the 11, the first prompt on 1. Plain accuracy in industry phase 3:
+  text 0.86, first prompt 0.79, new prompt 0.88.
+- The stated chance for industry phase 3 moved only from 0.67 to 0.70
+  (truth 0.84). The model is still cautious; the move was enough to stop
+  most of the wrong changes from a) to b).
+- Nothing got worse for the other kinds of trial.
+- The gain of the new prompt over the first is not clear of zero (11
+  answers in a handful of trials). Against the text entry the new prompt
+  is clear of zero overall, the first prompt was not.
+- Decision: the full Winter run uses `--kind-rates`. It costs the 851
+  calls already made with the first prompt, which are not reused.
+
 ## Not yet run
 
 - The audit against archived Open Targets releases.

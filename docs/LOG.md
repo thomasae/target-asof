@@ -2,6 +2,52 @@
 
 Newest first. One entry per session: what was done, what was learned, what is next.
 
+## 2026-11-28 (with Claude)
+
+Done
+- Scored Thomas's Summer 2026 run of the prompt with rates by kind of
+  trial (`--check-round --kind-rates`, 115 calls). See `RESULTS.md`.
+
+Learned
+- The new prompt removes most of the wrong a)-to-b) changes in industry
+  phase 3 trials (11 answers differ there, 10 right with the new prompt)
+  and changes almost nothing elsewhere. Not clear of zero against the
+  first prompt; clear of zero against the text entry.
+
+Next
+- Thomas runs the full Winter round with the new prompt:
+  `run_agent.py --select likely --limit 0 --kind-rates` (4,170 calls).
+  Then build with `--kind-rates --build --text-only ComparativeEffect
+  --registry-now data/derived/registry_now_winter27.json`, validate, record
+  the hash. Nothing uploaded.
+
+## 2026-11-27 (with Claude)
+
+Done
+- Thomas ran the language-model step on the 600 trials most likely to be
+  scored (731 new calls). `run_agent.py --build --text-only` added;
+  `entries/winter-2027-agent/entry.json` rebuilt and checked. Not uploaded.
+- Split the Summer 2026 check by sponsor and phase (`RESULTS.md`).
+
+- `run_agent.py --kind-rates`: the prompt also states the answer rates of
+  past trials of the same kind (sponsor and phase), since superiority
+  rates run from 38% to 81% across the four kinds. Replies go to their
+  own folder (`<out>-kind`). The prompt without the option is unchanged.
+  108 tests pass. Not run with a model yet; to be tried on Summer 2026
+  first.
+
+- `scripts/registry_now.py`: today's registry status of the Winter trials.
+  19 were stopped since the question file. `run_agent.py --build
+  --registry-now` never answers a) for those (41 answers). See `RESULTS.md`.
+
+Learned
+- The check's gain came from trials that are not industry phase 3. The
+  Winter run covered industry phase 3 first, where the check shows no gain.
+
+Next
+- Thomas decides: extend the run to the other trials, and which entry to
+  upload before 1 December.
+
 ## 2026-11-26 (with Claude)
 
 Done

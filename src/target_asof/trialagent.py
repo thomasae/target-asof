@@ -101,7 +101,7 @@ turn out to be the right answer when the results are published.
 
 For orientation, in recent rounds a) was right for about {rate_endpoint:.0%} of endpoint questions,
 {rate_superiority:.0%} of superiority questions and {rate_three_way:.0%} of three-way questions.
-
+{kind_rates}
 {questions}
 
 Similar past trials and their published results. They were found by matching words in the title,
@@ -161,11 +161,29 @@ def similar_lines(similar: list[dict] | None) -> str:
     return "\n".join(lines)
 
 
-def prompt(summary: dict, questions: list[dict], rates: dict[str, float], similar: list[dict] | None = None) -> str:
+KIND_RATES = """These rates differ a lot by kind of trial. This trial is: {kind}. For trials of that kind, a) was
+right for about {Endpoint:.0%} of endpoint questions, {Superiority:.0%} of superiority questions and
+{ComparativeEffect:.0%} of three-way questions. Start from the rates for this kind of trial.
+"""
+
+
+def trial_kind(record: dict) -> str:
+    """One of four kinds, by sponsor and phase: the split along which answer rates differ most between rounds' trials."""
+    p = record.get("protocolSection", {}) or {}
+    sponsor = (p.get("sponsorCollaboratorsModule", {}) or {}).get("leadSponsor", {}) or {}
+    phases = (p.get("designModule", {}) or {}).get("phases") or []
+    return ("industry-sponsored" if sponsor.get("class") == "INDUSTRY" else "not industry-sponsored") \
+        + (", phase 3" if "PHASE3" in phases else ", earlier than phase 3")
+
+
+def prompt(summary: dict, questions: list[dict], rates: dict[str, float], similar: list[dict] | None = None,
+           kind: str | None = None, kind_rates: dict[str, float] | None = None) -> str:
+    """With `kind` and `kind_rates` (the answer rates of past trials of this trial's kind) the prompt states them too."""
     if not 1 <= len(questions) <= MAX_QUESTIONS:
         raise ValueError(f"Between 1 and {MAX_QUESTIONS} questions per call, got {len(questions)}")
     return PROMPT.format(trial=json.dumps(summary, indent=1, ensure_ascii=False), questions=question_lines(questions),
                          similar=similar_lines(similar),
+                         kind_rates=KIND_RATES.format(kind=kind, **kind_rates) if kind and kind_rates else "",
                          rate_endpoint=rates["Endpoint"], rate_superiority=rates["Superiority"],
                          rate_three_way=rates["ComparativeEffect"])
 

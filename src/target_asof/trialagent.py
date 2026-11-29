@@ -251,3 +251,19 @@ def combine(model_score: float, llm_scores: list[float], weight: float = 0.5, ma
     move = weight * (sum(_logit(p) for p in llm_scores) / len(llm_scores) - base)
     move = max(-max_shift, min(max_shift, move))
     return 1 / (1 + math.exp(-(base + move)))
+
+
+def keep_share(groups: list, base_is_a: list[bool], scores: list[float]) -> list[bool]:
+    """Answer a) for as many questions in each group as the base entry does, taking the highest scores.
+
+    The language model then changes which questions get a), not how many. Ties keep their input order.
+    """
+    chosen = [False] * len(scores)
+    by_group: dict = {}
+    for i, g in enumerate(groups):
+        by_group.setdefault(g, []).append(i)
+    for members in by_group.values():
+        k = sum(base_is_a[i] for i in members)
+        for i in sorted(members, key=lambda i: -scores[i])[:k]:
+            chosen[i] = True
+    return chosen

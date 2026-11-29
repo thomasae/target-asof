@@ -21,15 +21,34 @@ STOPPED = ("TERMINATED", "SUSPENDED", "WITHDRAWN")
 FIELDS = "NCTId,OverallStatus,WhyStopped,PrimaryCompletionDate,CompletionDate,LastUpdatePostDate,ResultsFirstPostDate"
 
 
+def _get(url: str) -> dict:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "python-urllib"}), timeout=60) as reply:
+        return json.load(reply)
+
+
+def unmatched(ids: list[str], now: dict) -> tuple[list[str], list[str]]:
+    """Asked-for ids with no record, and returned ids nobody asked for (the registry answers an obsolete id with its new one)."""
+    return sorted(set(ids) - set(now)), sorted(set(now) - set(ids))
+
+
 def fetch(ids: list[str]) -> dict:
+    """Today's record of each trial, keyed by the id asked for."""
     now = {}
     for i in range(0, len(ids), 100):
         url = "https://clinicaltrials.gov/api/v2/studies?" + urllib.parse.urlencode(
             {"filter.ids": ",".join(ids[i:i + 100]), "fields": FIELDS, "pageSize": 1000})
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "python-urllib"}), timeout=60) as reply:
-            for study in json.load(reply)["studies"]:
-                now[study["protocolSection"]["identificationModule"]["nctId"].upper()] = study
+        for study in _get(url)["studies"]:
+            now[study["protocolSection"]["identificationModule"]["nctId"].upper()] = study
         time.sleep(0.3)
+    missing, extra = unmatched(ids, now)
+    for n in extra:
+        del now[n]
+    for n in missing:  # one at a time, so the record can be filed under the id the round uses
+        try:
+            now[n] = _get(f"https://clinicaltrials.gov/api/v2/studies/{n}?" + urllib.parse.urlencode({"fields": FIELDS}))
+            print(f"  {n}: registry now files it as {now[n]['protocolSection']['identificationModule']['nctId']}")
+        except Exception as error:
+            print(f"  {n}: no record today ({error})")
     return now
 
 
@@ -48,12 +67,12 @@ def main() -> None:
     with open(args.out, "w", encoding="utf-8") as handle:
         json.dump(now, handle)
     moves = collections.Counter((aux[n]["protocolSection"]["statusModule"].get("overallStatus"),
-                                 s["protocolSection"]["statusModule"].get("overallStatus")) for n, s in now.items())
+                                 s["protocolSection"]["statusModule"].get("overallStatus")) for n, s in now.items() if n in aux)
     print(f"{len(now)} of {len(aux)} trials fetched -> {args.out}")
     for (before, after), count in sorted(moves.items(), key=lambda x: -x[1]):
         if before != after:
             print(f"  {before} -> {after}: {count}")
-    print(f"stopped now: {len(stopped(now))}; with posted results now: {sum(bool(s.get('hasResults')) for s in now.values())}")
+    print(f"stopped now: {len(stopped(now))}; with posted results now: {sum(bool(s.get('hasResults') or s['protocolSection']['statusModule'].get('resultsFirstPostDateStruct')) for s in now.values())}")
 
 
 if __name__ == "__main__":

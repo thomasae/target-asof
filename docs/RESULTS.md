@@ -1375,6 +1375,118 @@ Reading:
 - Decision: the full Winter run uses `--kind-rates`. It costs the 851
   calls already made with the first prompt, which are not reused.
 
+## 2026-11-29 Full Winter 2027 run with rates by kind, and two ways to build the entry
+
+### The run
+
+`run_agent.py --select likely --limit 0 --kind-rates`, by Thomas on the Mac
+on 28 November: 4,170 calls, all 3,419 trials, 22,239,404 input and
+2,710,503 output tokens, about 5.4 hours. 23 calls unusable; with those,
+218 endpoint and superiority questions keep the text answer. No reply says
+it knows the result. Registry status fetched again on 29 November: the
+same 19 stopped trials. (One trial id of the round, NCT07006675, is now
+filed by the registry as NCT05000281; `registry_now.py` keeps it under the
+round's id.)
+
+### What the model does on Winter that it did not do on Summer
+
+Mean chance of a) for superiority questions, by number of questions the
+trial has in the round:
+
+| Kind of trial | Round | 1-3 | 4-6 | 7-12 | 13-25 | 26+ |
+|---|---|---|---|---|---|---|
+| Industry, phase 3: language model | Winter | 0.61 | 0.51 | 0.46 | 0.39 | 0.31 |
+| Industry, phase 3: fitted model | Winter | 0.73 | 0.63 | 0.66 | 0.66 | 0.69 |
+| Industry, phase 3: language model | Summer check | 0.71 | 0.87 | 0.61 | | |
+| Industry, phase 3: fitted model | Summer check | 0.65 | 0.91 | 0.76 | | |
+
+The other kinds of trial show the same slope. The Winter file has about 15
+questions per trial, the scored Summer set 3. So the Summer check tested
+the step almost only on trials with few questions, and says little about
+the large cut in a) answers the model makes on trials with many.
+
+### Two builds from the same replies
+
+Both: three-way questions left to the text entry, stopped trials never a).
+
+- As before (`entry.json`): the combined score against the text entry's
+  thresholds.
+- `--build --keep-share` (`entry-keep-share.json`, new): per question type
+  and kind of trial, a) as often as the text entry; the combined score only
+  decides which questions get it.
+
+Share of a) in the Winter entry:
+
+| Question type | Kind of trial | Text | As before | Keep share |
+|---|---|---|---|---|
+| Superiority | all | 37% | 22% | 37% |
+| Superiority | industry, phase 3 | 84% | 62% | 84% |
+| Superiority | industry, earlier | 50% | 22% | 50% |
+| Superiority | other, phase 3 | 23% | 10% | 23% |
+| Superiority | other, earlier | 6% | 3% | 6% |
+| Endpoint | all | 52% | 49% | 52% |
+
+(Keep-share figures are before the stopped-trial rule, which removes 41.)
+Past scored rounds: a) was right for about half of superiority questions
+(51% in Summer 2026), 81% for industry phase 3.
+
+Summer 2026, macro-F1 / balanced accuracy x 100:
+
+| Question type | Text | As before | Keep share |
+|---|---|---|---|
+| Endpoint | 86.3 / 88.1 | 81.3 / 86.9 | 86.3 / 88.1 |
+| Superiority | 69.2 / 69.4 | 79.4 / 79.4 | 74.1 / 74.2 |
+
+Both are valid Winter entries (50,363 answers, ids as in the question
+file, letters fit each question's options, 0.8 MB):
+
+| File | Answers differing from text entry | SHA-256 |
+|---|---|---|
+| `entries/winter-2027-agent-kind/entry.json` | 6,466 | `f186835e94cfa943814cd622f38b736ae24bf2c5af7db8c7bef937a9a127223c` |
+| `entries/winter-2027-agent-kind/entry-keep-share.json` | 4,777 | `b822f7582cd5f4e1437f07d86fafec1ade6821db909cff36b1f2018c1a1a725f` |
+
+Reading:
+- On Summer the two builds are about level: the first is better on
+  superiority, the second on endpoint. Summer cannot separate them on the
+  point where they differ on Winter.
+- The first build answers a) for 22% of superiority questions, where past
+  rounds had about 50% right. That rests on the model's level for trials
+  with many questions, which nothing here has tested.
+- The second build takes the level from the fitted model (tested on three
+  past rounds) and only the ordering from the language model.
+- Neither was uploaded.
+
+### Do trials with many questions win less? Past rounds say no
+
+The file's question count per trial is not known for past rounds (only
+scored questions are), so the trial's number of registered outcomes stands
+in for it (Winter: correlation 0.86 on the log scale). Share of a) among
+superiority questions, by registered outcomes of the trial:
+
+| Set | up to 6 | 7-12 | 13-25 | 26+ |
+|---|---|---|---|---|
+| Three live-style rounds, all kinds (1,379 questions) | 0.66 | 0.54 | 0.57 | 0.73 |
+| Same, industry phase 3 (556) | 0.70 | 0.85 | 0.75 | 0.90 |
+| Training set, all kinds (7,835) | 0.48 | 0.45 | 0.48 | 0.46 |
+| Training set, industry phase 3 (3,785) | 0.66 | 0.61 | 0.61 | 0.56 |
+
+No drop of the size the language model assumes (0.61 to 0.31 for industry
+phase 3). Trials not run by industry do show a drop in the live-style
+rounds (0.65 to about 0.3), on few trials.
+
+So a third build, `--build --keep-share-by-size`: the count of a) is kept
+per question type, kind of trial and band of questions per trial (up to 3,
+6, 12, 25, more). The language model then orders questions only among
+trials of similar size.
+
+- Summer 2026: endpoint 86.3 / 88.1 (as text), superiority 73.3 / 73.4
+  (text 69.2 / 69.4); 29 answers changed, right before 4, right after 25.
+- Winter: `entries/winter-2027-agent-kind/entry-keep-share-size.json`,
+  valid, 4,624 answers differ from the text entry and 1,069 from the
+  keep-share build. SHA-256
+  `f165663b778dbcb654ea4545c1ae8fc1a2a143536f91a30345a2ed2de4edf499`.
+  Not uploaded.
+
 ## Not yet run
 
 - The audit against archived Open Targets releases.

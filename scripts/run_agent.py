@@ -34,6 +34,9 @@ from target_asof import ctopen, llm, trialagent
 RATES = {"Endpoint": 0.77, "Superiority": 0.60, "ComparativeEffect": 0.06}   # share of a) in the three past live-style rounds
 
 
+SIZE_BANDS = (3, 6, 12, 25)
+
+
 def load_round(args):
     live = ctopen.load_live(args.questions)
     with open(args.auxiliary, encoding="utf-8") as handle:
@@ -166,7 +169,7 @@ def build(args) -> None:
     if args.registry_now:        # trials stopped since the question file was made: see scripts/registry_now.py
         import registry_now
         halted = registry_now.stopped(json.loads(Path(args.registry_now).read_text(encoding="utf-8")))
-    overruled = collections.Counter()
+    overruled, base_choice = collections.Counter(), []
     with open(args.predictions, encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
             cat, base = row["category"], float(row["score_a"])
@@ -178,28 +181,50 @@ def build(args) -> None:
                 overruled[cat] += 1
             moved[cat] += bool(runs)
             changed[cat] += choice != int(row["choice_idx"])
+            base_choice.append(int(row["choice_idx"]))
             rows.append({"question_id": row["question_id"], "nct_id": row["nct_id"], "category": cat,
                          "score_model": round(base, 4), "score_combined": round(score, 4),
                          "llm_runs": len(runs), "choice_idx": choice})
+    tag = ""
+    if args.keep_share:          # per question type and kind of trial, as many a) as the base entry; the model only reorders
+        tag = "-keep-share"
+        with open(args.auxiliary, encoding="utf-8") as handle:
+            aux = {str(k).upper(): v for k, v in json.load(handle).items()}
+        part = [i for i, r in enumerate(rows) if r["category"] not in args.text_only and rest[r["category"]] == 1]
+        size = collections.Counter(r["nct_id"] for r in rows)       # questions the trial has in the round
+        band = lambda n: sum(size[n] > edge for edge in SIZE_BANDS) if args.keep_share_by_size else 0
+        if args.keep_share_by_size:
+            tag += "-size"
+        picked = trialagent.keep_share([(rows[i]["category"], trialagent.trial_kind(aux[rows[i]["nct_id"].upper()]),
+                                         band(rows[i]["nct_id"])) for i in part],
+                                       [base_choice[i] == 0 for i in part], [rows[i]["score_combined"] for i in part])
+        changed, overruled = collections.Counter(), collections.Counter()
+        for i, is_a in zip(part, picked):
+            rows[i]["choice_idx"] = 0 if is_a else 1
+        for i, r in enumerate(rows):
+            if r["nct_id"].upper() in halted and r["choice_idx"] == 0:
+                r["choice_idx"] = rest[r["category"]]
+                overruled[r["category"]] += 1
+            changed[r["category"]] += r["choice_idx"] != base_choice[i]
     entry = {r["question_id"]: [ctopen.LETTERS[r["choice_idx"]]] for r in rows}
-    (folder / "entry.json").write_text(json.dumps(entry))
-    with open(folder / "predictions.csv", "w", newline="", encoding="utf-8") as handle:
+    (folder / f"entry{tag}.json").write_text(json.dumps(entry))
+    with open(folder / f"predictions{tag}.csv", "w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
     tokens = collections.Counter()
     for r in read_replies(folder / "replies.jsonl"):
         tokens.update({k: r["usage"].get(k, 0) for k in ("input_tokens", "output_tokens")})
-    manifest = {"base_entry": args.predictions, "thresholds": thresholds, "weight": args.weight, "max_shift": args.max_shift,
+    manifest = {"base_entry": args.predictions, "keep_share": args.keep_share, "keep_share_by_size": args.keep_share_by_size, "thresholds": thresholds, "weight": args.weight, "max_shift": args.max_shift,
                 "stopped_trials": len(halted), "answers_set_to_not_a_for_stopped_trials": dict(overruled),
                 "question_types_left_to_the_base_entry": args.text_only, "select": args.select, "limit": args.limit,
                 "trials_with_replies": len({r["nct_id"] for r in replies}), "questions_with_replies": dict(moved),
                 "answers_changed_from_base": dict(changed), "trials_where_the_model_said_it_knows_the_result": sorted(flagged),
                 "models": sorted({r["model"] for r in replies}), "tokens": dict(tokens), "n_answers": len(entry)}
-    (folder / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    (folder / f"manifest{tag}.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(json.dumps({k: v for k, v in manifest.items() if k != "trials_where_the_model_said_it_knows_the_result"}, indent=2))
     print(f"trials where the model said it knows the result: {len(flagged)} (listed in manifest.json; read these first)")
-    print(f"{len(entry)} answers -> {folder / 'entry.json'}. Nothing was uploaded.")
+    print(f"{len(entry)} answers -> {folder / f'entry{tag}.json'}. Nothing was uploaded.")
 
 
 def main() -> None:
@@ -230,6 +255,13 @@ def main() -> None:
                         help="with --build: question types that keep the base entry's answer, e.g. ComparativeEffect")
     parser.add_argument("--registry-now", help="with --build: today's registry status (scripts/registry_now.py); "
                         "questions of trials stopped since never get a)")
+    parser.add_argument("--keep-share", action="store_true",
+                        help="with --build: per question type and kind of trial, answer a) as often as the base entry; "
+                             "the language model only changes which questions get it. Files get the suffix -keep-share")
+    parser.add_argument("--keep-share-by-size", action="store_true",
+                        help="--keep-share, also within bands of how many questions the trial has (up to 3, 6, 12, 25, "
+                             "more): the language model gives lower chances to trials with many questions, and past "
+                             "rounds show no such drop (docs/RESULTS.md, 2026-11-29)")
     parser.add_argument("--rates", help="JSON file of base rates for the prompt (default: the three past live rounds)")
     parser.add_argument("--kind-rates", action="store_true",
                         help="also show the model the answer rates of past trials of this trial's kind (sponsor and "
@@ -245,6 +277,7 @@ def main() -> None:
         args.manifest = "entries/check-summer-2026-text/manifest.json"
         args.similar = "data/derived/similar_trials_summer26.json"
         args.out, args.select, args.limit = "entries/check-summer-2026-agent", "all", 0
+    args.keep_share = args.keep_share or args.keep_share_by_size
     args.kind_rounds = ["winter25", "summer25"] + ([] if args.check_round else ["summer26"])
     if args.kind_rates:
         args.out += "-kind"

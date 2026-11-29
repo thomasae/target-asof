@@ -134,3 +134,19 @@ def test_prompt_states_the_rates_of_the_trials_kind_only_when_given():
                              {"Endpoint": 0.82, "Superiority": 0.81, "ComparativeEffect": 0.14})
     assert "This trial is: industry-sponsored, phase 3" in text and "81% of superiority" in text
     assert text.replace(text[text.index("These rates differ"):text.index("Q1 (")], "") == plain.replace("\n\nQ1 (", "\nQ1 (", 1)
+
+
+def test_registry_now_spots_ids_the_registry_renamed():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("registry_now", Path(__file__).parents[1] / "scripts" / "registry_now.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.unmatched(["NCT1", "NCT2"], {"NCT1": {}, "NCT9": {}}) == (["NCT2"], ["NCT9"])
+
+
+def test_keep_share_keeps_the_count_of_a_per_group():
+    groups = ["x", "x", "x", "y", "y"]
+    base = [True, False, False, False, True]
+    assert trialagent.keep_share(groups, base, [0.2, 0.9, 0.5, 0.8, 0.1]) == [False, True, False, True, False]
+    assert trialagent.keep_share(groups, [False] * 5, [0.9] * 5) == [False] * 5

@@ -1,0 +1,42 @@
+{
+  "base_entry": "entries/winter-2027-text/predictions.csv",
+  "keep_share": true,
+  "keep_share_by_size": true,
+  "thresholds": {
+    "ComparativeEffect": 0.5,
+    "Endpoint": 0.5621301775147929,
+    "Superiority": 0.4848057304102453
+  },
+  "weight": 0.5,
+  "max_shift": 1.0,
+  "stopped_trials": 19,
+  "answers_set_to_not_a_for_stopped_trials": {
+    "Superiority": 22,
+    "Endpoint": 35
+  },
+  "question_types_left_to_the_base_entry": [
+    "ComparativeEffect"
+  ],
+  "select": "likely",
+  "limit": 0,
+  "trials_with_replies": 3405,
+  "questions_with_replies": {
+    "ComparativeEffect": 0,
+    "Endpoint": 21883,
+    "Superiority": 20380
+  },
+  "answers_changed_from_base": {
+    "ComparativeEffect": 1,
+    "Endpoint": 2351,
+    "Superiority": 2272
+  },
+  "trials_where_the_model_said_it_knows_the_result": [],
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "tokens": {
+    "input_tokens": 22239404,
+    "output_tokens": 2710503
+  },
+  "n_answers": 50363
+}

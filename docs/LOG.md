@@ -2,6 +2,30 @@
 
 Newest first. One entry per session: what was done, what was learned, what is next.
 
+## 2026-11-29 (with Claude)
+
+Done
+- Thomas's full Winter run finished (4,170 calls). Built and validated the
+  entry; registry status fetched again (same 19 stopped trials);
+  `registry_now.py` now copes with a trial id the registry renamed.
+- `run_agent.py --build --keep-share`: same count of a) as the text entry
+  per question type and kind of trial. Built for Winter and for the Summer
+  check. 110 tests pass.
+
+Learned
+- On Winter the language model gives lower chances the more questions a
+  trial has; the fitted model does not. The Summer check had few questions
+  per trial, so it did not test this. The plain build cuts superiority a)
+  from 37% to 22%.
+
+- Past rounds show no general drop in a) for trials with many outcomes,
+  so `--build --keep-share-by-size` also keeps the a) count within bands
+  of questions per trial. Recommended entry:
+  `entries/winter-2027-agent-kind/entry-keep-share-size.json`.
+
+Next
+- Thomas chooses the entry to upload before 1 December. Nothing uploaded.
+
 ## 2026-11-28 (with Claude)
 
 Done
